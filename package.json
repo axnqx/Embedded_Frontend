@@ -1,0 +1,10 @@
+{
+  "name": "safesense-gas-monitoring-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 5500"
+  },
+  "description": "Responsive vanilla JavaScript gas monitoring dashboard prototype"
+}

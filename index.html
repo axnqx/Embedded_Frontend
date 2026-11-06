@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8fafc">
+  <meta name="description" content="A live gas leakage monitoring dashboard prototype.">
+  <title>SafeSense — Gas Monitoring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="#dashboard" aria-label="SafeSense dashboard">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5 27 8v7.7c0 7.1-4.5 11.2-11 13.1C10.5 26.9 5 22.8 5 15.7V8l11-4.5Z" stroke="currentColor" stroke-width="2"/><path d="M11.5 16.2 14.5 19l6.5-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-copy"><strong>SafeSense</strong><small>HOME MONITORING</small></span>
+      </a>
+
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="primary-nav">
+        <button class="nav-link is-active" type="button" data-view="dashboard" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-link" type="button" data-view="analytics">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-link" type="button" data-view="events">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4m0 4h.01"/></svg>
+          <span>Event log</span>
+          <span class="nav-count" id="event-count">0</span>
+        </button>
+      </nav>
+
+      <div class="nav-label nav-label-lower">PREFERENCES</div>
+      <nav class="primary-nav">
+        <button class="nav-link" type="button" data-view="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="device-mini-card">
+          <div class="device-mini-top"><span class="device-mini-dot" id="sidebar-device-dot"></span><span id="sidebar-device-label">Sensor online</span></div>
+          <strong id="sidebar-device-id">Analog gas sensor · CH 0</strong>
+          <small>ADC input channel</small>
+        </div>
+        <div class="profile-row">
+          <div class="avatar">HS</div>
+          <div class="profile-copy"><strong>Home system</strong><small>Local device</small></div>
+          <span class="profile-menu" aria-hidden="true">···</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark small-mark" aria-hidden="true">S</span><strong>SafeSense</strong></div>
+        <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumb-current">Dashboard</strong></div>
+        <div class="topbar-actions">
+          <span class="demo-pill"><span class="demo-pill-dot"></span> DEMO MODE</span>
+          <div class="connection-indicator" id="connection-indicator" aria-live="polite">
+            <span class="connection-dot"></span><span id="connection-label">Connected</span>
+          </div>
+          <button class="icon-button" id="header-events-button" type="button" aria-label="Open event log" title="Event log">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+            <span class="notification-dot" id="notification-dot" hidden></span>
+          </button>
+          <div class="topbar-divider"></div>
+          <div class="topbar-date" id="topbar-date">—</div>
+        </div>
+      </header>
+
+      <div class="global-safety-alert status-danger" id="global-safety-alert" role="alert" aria-live="assertive" hidden>
+        <span class="global-alert-symbol" id="global-alert-symbol">!</span>
+        <span class="global-alert-copy"><strong id="global-alert-title">GAS LEAK DETECTED!</strong><small id="global-alert-description">Danger threshold exceeded.</small></span>
+        <button type="button" id="global-alert-dashboard">View dashboard <span aria-hidden="true">→</span></button>
+      </div>
+
+      <div class="page-container">
+        <!-- DASHBOARD -->
+        <section class="view-section is-visible" id="view-dashboard" data-page="dashboard">
+          <div class="page-heading">
+            <div><div class="eyebrow">OVERVIEW</div><h1>Gas monitoring</h1><p class="page-subtitle">Your home's air safety status, at a glance.</p></div>
+            <div class="heading-meta"><span class="live-pulse"></span><span>Live monitoring</span></div>
+          </div>
+
+          <section class="safety-banner status-normal" id="safety-banner" aria-live="assertive">
+            <div class="banner-icon" id="banner-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>
+            </div>
+            <div class="banner-copy"><strong id="banner-title">All systems normal</strong><span id="banner-description">No unusual gas levels detected. Your home is currently safe.</span></div>
+            <span class="banner-state" id="banner-state">NORMAL</span>
+          </section>
+
+          <div class="dashboard-top-grid">
+            <article class="panel reading-panel">
+              <div class="panel-heading">
+                <div><div class="panel-kicker">LIVE SENSOR VALUE</div><h2>Current gas reading</h2></div>
+                <span class="subtle-badge"><span class="mini-live-dot"></span> LIVE</span>
+              </div>
+              <div class="reading-main-row">
+                <div class="reading-value-wrap"><span class="reading-value" id="current-reading">—</span><span class="reading-unit">ADC</span></div>
+                <div class="reading-status" id="reading-status"><span class="status-symbol">✓</span><span>Normal</span></div>
+              </div>
+              <div class="meter-track" role="meter" aria-label="Current sensor reading" aria-valuemin="0" aria-valuemax="255" aria-valuenow="0" id="reading-meter"><div class="meter-fill" id="reading-meter-fill"></div><span class="meter-marker warning-marker" id="warning-meter-marker"></span><span class="meter-marker danger-marker" id="danger-meter-marker"></span></div>
+              <div class="meter-scale"><span>0</span><span id="meter-warning-label">Warning 150</span><span id="meter-danger-label">Danger 200</span><span id="meter-max-label">255 ADC</span></div>
+              <div class="reading-divider"></div>
+              <div class="reading-meta-grid">
+                <div><span>Warning threshold</span><strong id="warning-threshold-value">150 <small>ADC</small></strong></div>
+                <div><span>Danger threshold</span><strong id="danger-threshold-value">200 <small>ADC</small></strong></div>
+                <div><span>Last updated</span><strong class="meta-regular" id="last-updated">Waiting for data</strong></div>
+              </div>
+            </article>
+
+            <article class="panel alarm-panel">
+              <div class="panel-heading">
+                <div><div class="panel-kicker">OUTPUT CONTROL</div><h2>Alarm status</h2></div>
+                <span class="alarm-icon-wrap" id="alarm-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></span>
+              </div>
+              <div class="alarm-status-line"><span class="alarm-status-dot" id="alarm-status-dot"></span><strong id="alarm-status-text">Alarm is OFF</strong></div>
+              <p class="alarm-description" id="alarm-description">The alarm output is currently disabled.</p>
+              <div class="alarm-control-row">
+                <div><span class="control-label">Alarm output</span><small id="alarm-control-note">Manual control</small></div>
+                <button class="switch" id="alarm-toggle" type="button" role="switch" aria-checked="false" aria-label="Toggle alarm output"><span></span></button>
+              </div>
+              <div class="alarm-footnote"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>Output status reflects the command state, not physical buzzer feedback.</span></div>
+            </article>
+          </div>
+
+          <article class="panel chart-panel">
+            <div class="panel-heading chart-heading">
+              <div><div class="panel-kicker">SENSOR HISTORY</div><h2>Live Gas Reading</h2><p class="panel-description">Raw sensor values over time · Local time</p></div>
+              <div class="range-controls" role="group" aria-label="Chart time range">
+                <button type="button" class="range-button" data-range="1m">1 min</button>
+                <button type="button" class="range-button is-selected" data-range="5m" aria-pressed="true">5 min</button>
+                <button type="button" class="range-button" data-range="30m">30 min</button>
+                <button type="button" class="range-button" data-range="1h">1 hour</button>
+              </div>
+            </div>
+            <div class="chart-legend"><span><i class="legend-line reading-legend"></i> Gas reading</span><span><i class="legend-line warning-legend"></i> Warning threshold</span><span><i class="legend-line danger-legend"></i> Danger threshold</span></div>
+            <div class="chart-frame" id="live-chart-frame">
+              <canvas id="live-chart" role="img" aria-label="Live gas sensor readings chart. Y axis ranges from zero to 255 ADC."></canvas>
+              <div class="chart-tooltip" id="live-chart-tooltip" hidden></div>
+              <div class="chart-loading" id="live-chart-loading" aria-label="Loading chart"><span></span><span></span><span></span></div>
+              <div class="chart-empty" id="live-chart-empty" hidden><strong>No readings yet</strong><span>Sensor samples will appear here when data is received.</span></div>
+              <div class="chart-error" id="live-chart-error" hidden><strong>Couldn't load readings</strong><span>Check the connection and try again.</span><button type="button" id="live-chart-retry">Retry</button></div>
+              <div class="chart-stale-label" id="chart-stale-label" hidden>Data may be stale</div>
+            </div>
+            <div class="chart-footer"><span><span class="chart-info-dot"></span> Y-axis is fixed at 0–255 ADC</span><span id="chart-sample-count">Collecting samples…</span></div>
+          </article>
+
+          <section class="emergency-instructions panel" id="emergency-instructions" hidden aria-live="assertive">
+            <div class="emergency-heading"><div class="emergency-heading-icon">!</div><div><div class="panel-kicker">IMMEDIATE ACTION REQUIRED</div><h2>Gas leak detected — protect yourself</h2></div></div>
+            <div class="instruction-grid">
+              <div><span class="instruction-number">01</span><strong>Leave the area</strong><p>Move everyone outside and away from the suspected leak.</p></div>
+              <div><span class="instruction-number">02</span><strong>Do not operate switches</strong><p>Do not turn electrical devices, lights, or appliances on or off.</p></div>
+              <div><span class="instruction-number">03</span><strong>Call for help from outside</strong><p>Contact your local emergency service or gas supplier from a safe location.</p></div>
+            </div>
+            <p class="emergency-note">Do not re-enter until the area has been declared safe by qualified personnel.</p>
+          </section>
+
+          <div class="lower-grid">
+            <article class="panel hardware-panel">
+              <div class="panel-heading"><div><div class="panel-kicker">DEVICE STATUS</div><h2>Hardware health</h2></div><span class="health-summary" id="health-summary">All systems operational</span></div>
+              <div class="hardware-list">
+                <div class="hardware-item"><span class="hardware-icon"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M4.2 6.2l2.1 2.1m11.4 7.4 2.1 2.1M3 12h3m12 0h3M4.2 17.8l2.1-2.1m11.4-7.4 2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg></span><span class="hardware-copy"><strong>Gas sensor</strong><small>Analog channel 0</small></span><span class="health-tag health-good" id="sensor-health">Online</span></div>
+                <div class="hardware-item"><span class="hardware-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg></span><span class="hardware-copy"><strong>Controller</strong><small>Microcontroller interface</small></span><span class="health-tag health-good" id="controller-health">Online</span></div>
+                <div class="hardware-item"><span class="hardware-icon"><svg viewBox="0 0 24 24"><path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0m-5 4h2"/><circle cx="12" cy="19" r="1"/></svg></span><span class="hardware-copy"><strong>Data connection</strong><small>Live telemetry link</small></span><span class="health-tag health-good" id="connection-health">Stable</span></div>
+              </div>
+            </article>
+
+            <article class="panel events-preview-panel">
+              <div class="panel-heading"><div><div class="panel-kicker">ACTIVITY</div><h2>Recent events</h2></div><button class="text-button" type="button" data-view="events">View all <span aria-hidden="true">→</span></button></div>
+              <div class="recent-event-list" id="recent-event-list"><div class="event-empty">No events have been recorded yet.</div></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ANALYTICS -->
+        <section class="view-section" id="view-analytics" data-page="analytics" hidden>
+          <div class="page-heading">
+            <div><div class="eyebrow">HISTORICAL DATA</div><h1>Daily analytics</h1><p class="page-subtitle">Review sensor activity and threshold events for a selected day.</p></div>
+            <div class="date-picker-control"><button type="button" class="date-step-button" id="date-previous" aria-label="Previous day">‹</button><label class="date-input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><input id="analytics-date" type="date" aria-label="Select analytics date"></label><button type="button" class="date-step-button" id="date-next" aria-label="Next day">›</button></div>
+          </div>
+          <div class="analytics-stat-grid">
+            <article class="panel stat-card"><span class="stat-label">Average reading</span><strong class="stat-value" id="analytics-average">—</strong><span class="stat-unit">ADC · selected day</span><span class="stat-decoration stat-decoration-blue">AVG</span></article>
+            <article class="panel stat-card"><span class="stat-label">Maximum reading</span><strong class="stat-value" id="analytics-maximum">—</strong><span class="stat-unit">ADC · selected day</span><span class="stat-decoration stat-decoration-amber">MAX</span></article>
+            <article class="panel stat-card"><span class="stat-label">Threshold crossings</span><strong class="stat-value" id="analytics-crossings">—</strong><span class="stat-unit">Recorded exceedances</span><span class="stat-decoration stat-decoration-slate">COUNT</span></article>
+          </div>
+          <article class="panel chart-panel analytics-chart-panel">
+            <div class="panel-heading"><div><div class="panel-kicker">24-HOUR OVERVIEW</div><h2 id="analytics-chart-title">Readings for today</h2><p class="panel-description">Full-day sensor history · Local time</p></div><span class="subtle-badge" id="analytics-date-badge">TODAY</span></div>
+            <div class="chart-legend"><span><i class="legend-line reading-legend"></i> Gas reading</span><span><i class="legend-line warning-legend"></i> Warning threshold</span><span><i class="legend-line danger-legend"></i> Danger threshold</span><span><i class="legend-dot crossing-legend"></i> Threshold crossing</span></div>
+            <div class="chart-frame analytics-chart-frame" id="analytics-chart-frame">
+              <canvas id="analytics-chart" role="img" aria-label="Daily gas sensor readings chart, fixed zero to 255 ADC scale."></canvas>
+              <div class="chart-tooltip" id="analytics-chart-tooltip" hidden></div>
+              <div class="chart-loading" id="analytics-chart-loading" aria-label="Loading chart"><span></span><span></span><span></span></div>
+              <div class="chart-empty" id="analytics-chart-empty" hidden><strong>No readings recorded for this date</strong><span>Choose another date to review recorded sensor activity.</span></div>
+              <div class="chart-error" id="analytics-chart-error" hidden><strong>Couldn't load readings</strong><span>Historical data could not be retrieved.</span><button type="button" id="analytics-chart-retry">Retry</button></div>
+            </div>
+            <div class="chart-footer"><span><span class="chart-info-dot"></span> Missing-data periods are shown as hatched gaps, not zero readings</span><span id="analytics-sample-count">—</span></div>
+          </article>
+          <article class="panel analytics-events-panel">
+            <div class="panel-heading"><div><div class="panel-kicker">TIMELINE</div><h2>Events for selected day</h2></div><span class="event-date-label" id="analytics-event-date">—</span></div>
+            <div class="analytics-event-list" id="analytics-event-list"><div class="event-empty">No events for this date.</div></div>
+          </article>
+        </section>
+
+        <!-- EVENTS -->
+        <section class="view-section" id="view-events" data-page="events" hidden>
+          <div class="page-heading"><div><div class="eyebrow">SYSTEM ACTIVITY</div><h1>Event log</h1><p class="page-subtitle">A record of gas threshold changes, alarm commands, and connection events.</p></div><button class="secondary-button" type="button" id="refresh-events">Refresh log <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button></div>
+          <article class="panel event-log-panel"><div class="event-log-toolbar"><div class="filter-tabs" role="group" aria-label="Filter events"><button type="button" class="filter-tab is-selected" data-filter="all" aria-pressed="true">All events</button><button type="button" class="filter-tab" data-filter="safety" aria-pressed="false">Safety</button><button type="button" class="filter-tab" data-filter="system" aria-pressed="false">System</button></div><span class="event-total" id="event-total">0 events</span></div><div class="full-event-list" id="full-event-list"><div class="event-empty">No events have been recorded yet.</div></div></article>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="view-section" id="view-settings" data-page="settings" hidden>
+          <div class="page-heading"><div><div class="eyebrow">CONFIGURATION</div><h1>System settings</h1><p class="page-subtitle">Configure alert thresholds and preview sensor states.</p></div><span class="subtle-badge">LOCAL PROTOTYPE</span></div>
+          <div class="settings-layout">
+            <article class="panel settings-panel">
+              <div class="panel-heading"><div><div class="panel-kicker">ALERT CONFIGURATION</div><h2>Detection thresholds</h2><p class="panel-description">Values are raw ADC units. The chart scale remains fixed from 0 to 255.</p></div></div>
+              <form id="threshold-form" class="settings-form">
+                <div class="form-field"><label for="warning-threshold-input">Warning threshold <span>ADC</span></label><div class="input-with-unit"><input id="warning-threshold-input" name="warningThreshold" type="number" min="1" max="254" step="1" required><span>ADC</span></div><small>Shows an amber warning when the reading reaches this value.</small></div>
+                <div class="form-field"><label for="danger-threshold-input">Danger threshold <span>ADC</span></label><div class="input-with-unit"><input id="danger-threshold-input" name="dangerThreshold" type="number" min="2" max="255" step="1" required><span>ADC</span></div><small>Activates the emergency state and forces the alarm command ON.</small></div>
+                <div class="form-field"><label for="stale-threshold-input">Stale-data threshold <span>seconds</span></label><div class="input-with-unit"><input id="stale-threshold-input" name="staleAfterSeconds" type="number" min="2" max="120" step="1" required><span>sec</span></div><small>Marks the latest reading as stale when no newer sample arrives.</small></div>
+                <div class="form-actions"><button class="primary-button" type="submit">Save configuration <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button><span class="form-feedback" id="settings-feedback" role="status" aria-live="polite"></span></div>
+              </form>
+            </article>
+            <article class="panel demo-panel" id="demo-panel">
+              <div class="panel-heading"><div><div class="panel-kicker">DEVELOPMENT TOOL</div><h2>Sensor simulator</h2><p class="panel-description">Preview each UI state without connecting physical hardware.</p></div><span class="demo-tool-tag">DEMO ONLY</span></div>
+              <div class="demo-state-list" role="group" aria-label="Choose simulated sensor state">
+                <button type="button" class="demo-state-option is-selected" data-demo-state="normal"><span class="demo-state-indicator state-dot-normal"></span><span><strong>Normal</strong><small>Low, stable readings</small></span><span class="option-check">✓</span></button>
+                <button type="button" class="demo-state-option" data-demo-state="warning"><span class="demo-state-indicator state-dot-warning"></span><span><strong>Warning</strong><small>Reading above warning threshold</small></span><span class="option-check">✓</span></button>
+                <button type="button" class="demo-state-option" data-demo-state="danger"><span class="demo-state-indicator state-dot-danger"></span><span><strong>Danger</strong><small>Reading above danger threshold</small></span><span class="option-check">✓</span></button>
+                <button type="button" class="demo-state-option" data-demo-state="offline"><span class="demo-state-indicator state-dot-offline"></span><span><strong>Sensor offline</strong><small>Simulate a lost connection</small></span><span class="option-check">✓</span></button>
+              </div>
+              <div class="demo-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>Simulated readings are not generated by a physical gas sensor. This control is removed or disabled when connecting a real backend.</span></div>
+            </article>
+          </div>
+          <article class="panel integration-panel"><div class="integration-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8 4 12l4 4m8-8 4 4-4 4m-2-11-4 14"/></svg></div><div><h2>Backend integration is isolated</h2><p>The UI reads from a small data-service interface. When your API is ready, switch the data source in <code>src/config.js</code> and implement the documented endpoints in <code>src/data/apiGasDataService.js</code>.</p></div><span class="integration-status">MOCK DATA SOURCE</span></article>
+        </section>
+
+        <footer class="app-footer"><span>SafeSense · Gas leakage monitoring prototype</span><span>Prototype only — not a certified life-safety device.</span></footer>
+      </div>
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <button type="button" class="mobile-nav-button is-active" data-view="dashboard" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Home</span></button>
+        <button type="button" class="mobile-nav-button" data-view="analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg><span>Analytics</span></button>
+        <button type="button" class="mobile-nav-button" data-view="events"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4m0 4h.01"/></svg><span>Events</span></button>
+        <button type="button" class="mobile-nav-button" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1A1.7 1.7 0 0 0 8 15a1.7 1.7 0 0 0-1.6-1H6v-2.6h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2h2.6v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14h-.2a1.7 1.7 0 0 0-1.6 1Z"/></svg><span>Settings</span></button>
+      </nav>
+    </main>
+  </div>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
