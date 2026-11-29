@@ -1,16 +1,20 @@
-"""Hardware-free mock ADC simulator for testing the backend API without a Raspberry Pi."""
-
-import argparse
 import csv
 import math
-import os
 import random
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-DEFAULT_OUTPUT_FILE = Path(__file__).resolve().parent / "gas_readings.csv"
+# Hardware configuration (uses GPIO4 for buzzer so GPIO2/GPIO3 stay free for I2C)
 ALARM_THRESHOLD = 150
+
+# MQ-2 voltage-divider parameters (typical module RL is 10 kOhm)
+RL_OHMS = 10000
+V_REF = 5  # ADC reference voltage (use 3.3 or level-shift I2C if powered at 5V)
+VC = 5
+
+SAMPLE_INTERVAL_SEC = 1
+Out_File = Path(__file__).parent / "mock_gas_readings.csv"
 
 
 def generate_reading(step: int) -> int:
@@ -24,51 +28,35 @@ def generate_reading(step: int) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Simulate PCF8591 MQ-2 gas readings into CSV."
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path(os.getenv("GAS_DATA_FILE", DEFAULT_OUTPUT_FILE)),
-        help="CSV output path (defaults to test/gas_readings.csv)",
-    )
-    parser.add_argument(
-        "--interval", type=float, default=0.5, help="Seconds between samples"
-    )
-    parser.add_argument(
-        "--count", type=int, default=0, help="Samples to emit (0 = infinite)"
-    )
-    parser.add_argument(
-        "--reset", action="store_true", help="Truncate CSV before writing"
-    )
-    args = parser.parse_args()
+    Out_File.parent.mkdir(parents=True, exist_ok=True)
+    with Out_File.open("a", newline="", buffering=1, encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if Out_File.stat().st_size == 0:
+            writer.writerow(["timestamp", "ADC_val", "V_out", "Estimated R_sensor"])
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    mode = "w" if args.reset else "a"
+        print(f"Logging Mock ADC readings to {Out_File} ...")
+        step = 0
+        while True:
+            value = generate_reading(step)
+            # conversion of the value to ppm referance voltage is 5V
+            V_out = (value / 255.0) * V_REF
+            timestamp = datetime.now(timezone.utc).isoformat()
 
-    print(
-        f"Writing mock MQ-2 readings to {args.output} every {args.interval}s (Ctrl+C to stop)..."
-    )
-    step = 0
-    try:
-        with args.output.open(mode, newline="", buffering=1, encoding="utf-8") as f:
-            writer = csv.writer(f)
-            if args.reset or args.output.stat().st_size == 0:
-                writer.writerow(["timestamp", "value"])
+            if 0 < V_out <= VC:
+                # sensor resistance calculation..........
+                R_s = RL_OHMS * ((VC / V_out) - 1)
 
-            while args.count == 0 or step < args.count:
-                value = generate_reading(step)
-                timestamp = datetime.now(timezone.utc).isoformat()
-                writer.writerow([timestamp, value])
+                print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | Rs: {R_s:.0f} ohms")
+                writer.writerow([timestamp, value, V_out, R_s])
+            else:
+                print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | can't calculate Rs")
 
-                alarm = " [ALARM]" if value >= ALARM_THRESHOLD else ""
-                print(f"[{timestamp}] MOCK ADC: {value:3d}{alarm}")
+            if value >= ALARM_THRESHOLD:
+                # not the direct ADC value needed calculated value ig but ADC value also works...
+                print("Gas threshold detected")
 
-                step += 1
-                time.sleep(args.interval)
-    except KeyboardInterrupt:
-        print("\nMock simulation stopped.")
+            step += 1
+            time.sleep(SAMPLE_INTERVAL_SEC)
 
 
 if __name__ == "__main__":
