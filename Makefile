@@ -1,47 +1,51 @@
-HOST ?= 0.0.0.0
-PORT ?= 8000
-REAL_CSV ?= backend/gas_readings.csv
-MOCK_CSV ?= test/gas_readings.csv
-SERVER_CMD = uvx --with fastapi uvicorn backend.server:app --host $(HOST) --port $(PORT)
-
-.PHONY: help run_server run_logger run_all mock_logger mock_server run_mock check_i2c check_pin_is_i2c_or_not
+.PHONY: help run_server run_logger run_all mock_server mock_logger run_mock run_frontend check_i2c check_pin_is_i2c_or_not
 
 help:
-	@echo "Real Raspberry Pi mode:"
-	@echo "  make run_all     - Start backend/server.py + backend/adc_converter.py"
-	@echo "  make run_server  - Start backend/server.py reading $(REAL_CSV)"
-	@echo "  make run_logger  - Start backend/adc_converter.py (real I2C + buzzer)"
-	@echo "Mock mode (no Pi hardware needed):"
-	@echo "  make run_mock    - Start backend/server.py + test/mock_logger.py"
-	@echo "  make mock_server - Start backend/server.py reading $(MOCK_CSV)"
-	@echo "  make mock_logger - Start test/mock_logger.py writing $(MOCK_CSV)"
-	@echo "I2C diagnostics:"
+	@echo "=== Real Raspberry Pi (backend/) ==="
+	@echo "  make run_server   - Start FastAPI server (backend/server.py)"
+	@echo "  make run_logger   - Start real sensor logger (backend/main_logger.py)"
+	@echo "  make run_all      - Run backend server + real logger + frontend"
+	@echo ""
+	@echo "=== Mock Testing (test/ - no Pi needed) ==="
+	@echo "  make mock_server  - Start mock FastAPI server (test/server.py)"
+	@echo "  make mock_logger  - Start mock data generator (test/mock_logger.py)"
+	@echo "  make run_mock     - Run mock server + mock logger + frontend"
+	@echo ""
+	@echo "=== Frontend (frontend/) ==="
+	@echo "  make run_frontend - Serve dashboard UI at http://localhost:5500"
+	@echo ""
+	@echo "=== Raspberry Pi I2C Checks ==="
 	@echo "  make check_i2c"
 	@echo "  make check_pin_is_i2c_or_not"
 
+# --- Real Raspberry Pi ---
+
 run_server:
-	GAS_DATA_FILE=$(REAL_CSV) $(SERVER_CMD)
+	uvx --with fastapi uvicorn backend.server:app --host 0.0.0.0 --port 8000
 
 run_logger:
-	GAS_DATA_FILE=$(REAL_CSV) python3 backend/adc_converter.py
+	python3 backend/main_logger.py
 
 run_all:
-	@GAS_DATA_FILE=$(REAL_CSV) $(SERVER_CMD) & \
-	SERVER_PID=$$!; \
-	trap 'kill $$SERVER_PID 2>/dev/null || true' INT TERM EXIT; \
-	GAS_DATA_FILE=$(REAL_CSV) python3 backend/adc_converter.py
+	$(MAKE) -j3 run_server run_logger run_frontend
 
-mock_logger:
-	GAS_DATA_FILE=$(MOCK_CSV) python3 test/mock_logger.py
+# --- Mock Testing (No Pi Hardware) ---
 
 mock_server:
-	GAS_DATA_FILE=$(MOCK_CSV) $(SERVER_CMD)
+	uvx --with fastapi uvicorn test.server:app --host 0.0.0.0 --port 8000
+
+mock_logger:
+	python3 test/mock_logger.py
 
 run_mock:
-	@GAS_DATA_FILE=$(MOCK_CSV) $(SERVER_CMD) & \
-	SERVER_PID=$$!; \
-	trap 'kill $$SERVER_PID 2>/dev/null || true' INT TERM EXIT; \
-	GAS_DATA_FILE=$(MOCK_CSV) python3 test/mock_logger.py
+	$(MAKE) -j3 mock_server mock_logger run_frontend
+
+# --- Frontend ---
+
+run_frontend:
+	python3 -m http.server 5500 --directory frontend
+
+# --- Raspberry Pi I2C Checks ---
 
 check_i2c:
 	i2cdetect -y 1

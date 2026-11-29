@@ -1,5 +1,4 @@
 import csv
-import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,20 +10,19 @@ from gpiozero import Buzzer
 BUZZER_PIN = 4
 ALARM_THRESHOLD = 150
 
-# MQ-2 voltage-divider parameters (set RL_OHMS once measured, e.g. 10000)
-RL_OHMS = 0
-V_REF = 5.0  # ADC reference voltage (use 3.3 or level-shift I2C if powered at 5V)
-VC = 5.0
+# MQ-2 voltage-divider parameters (typical module RL is 10 kOhm)
+RL_OHMS = 10000
+V_REF = 5  # ADC reference voltage (use 3.3 or level-shift I2C if powered at 5V)
+VC = 5
 
 # PCF8591 I2C settings
 I2C_BUS = 1
 ADDRESS = 0x48
-AIN0 = 0x40
-AIN1 = 0x41
+AIN0, AIN1, AIN2, AIN3 = 0x40, 0x41, 0x42, 0x43
+AIN = AIN0
 
-SAMPLE_INTERVAL_SEC = 0.5
-DEFAULT_OUTPUT_FILE = Path(__file__).resolve().parent / "gas_readings.csv"
-OUTPUT_FILE = Path(os.getenv("GAS_DATA_FILE", DEFAULT_OUTPUT_FILE))
+SAMPLE_INTERVAL_SEC = 1
+Out_File = Path(__file__).parent / "gas_readings.csv"
 
 
 def read_pcf8591(bus: smbus2.SMBus, control_byte: int) -> int:
@@ -40,30 +38,31 @@ def main() -> None:
     bus = smbus2.SMBus(I2C_BUS)
 
     try:
-        OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with OUTPUT_FILE.open("a", newline="", buffering=1, encoding="utf-8") as f:
+        Out_File.parent.mkdir(parents=True, exist_ok=True)
+        with Out_File.open("a", newline="", buffering=1, encoding="utf-8") as f:
             writer = csv.writer(f)
-            if OUTPUT_FILE.stat().st_size == 0:
-                writer.writerow(["timestamp", "value"])
+            if Out_File.stat().st_size == 0:
+                writer.writerow(["timestamp", "ADC_val", "V_out", "Estimated R_s"])
 
-            print(f"Logging real ADC readings to {OUTPUT_FILE} (Ctrl+C to stop)...")
+            print(f"Logging real ADC readings to {Out_File} ...")
             while True:
-                value = read_pcf8591(bus, AIN1)
-                v_out = (value / 255.0) * V_REF
-                timestamp = datetime.now(timezone.utc).isoformat()
+                value = read_pcf8591(bus, AIN)  # 8-bit ADC reading (0-255)
+                # conversion of the value to ppm referance voltage is 5V
+                V_out = (value / 255.0) * V_REF
+                timestamp = datetime.now().isoformat(timespec="seconds")
 
-                writer.writerow([timestamp, value])
+                if 0 < V_out <= VC:
+                    # sensor resistance calculation..........
+                    R_s = RL_OHMS * ((VC / V_out) - 1)
 
-                if RL_OHMS > 0 and 0 < v_out < VC:
-                    r_s = RL_OHMS * ((VC / v_out) - 1)
-                    print(
-                        f"[{timestamp}] ADC: {value:3d} | Vout: {v_out:.3f} V | Rs: {r_s:.0f} ohms"
-                    )
+                    print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | Rs: {R_s:.0f} ohms")
+                    writer.writerow([timestamp, value, round(V_out, 3), round(R_s)])
                 else:
-                    print(f"[{timestamp}] ADC: {value:3d} | Vout: {v_out:.3f} V")
+                    print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | can't calculate Rs")
 
                 if value >= ALARM_THRESHOLD:
-                    print("Gas threshold detected!")
+                    # not the direct ADC value needed calculated value ig but ADC value also works...
+                    print("Gas threshold detected")
                     buzzer.on()
                 else:
                     buzzer.off()

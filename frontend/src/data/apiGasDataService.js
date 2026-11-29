@@ -1,29 +1,38 @@
+import { dateKey } from '../ui/formatters.js';
+
+const RANGE_MS = Object.freeze({
+  '1m': 60_000,
+  '5m': 300_000,
+  '30m': 1_800_000,
+  '1h': 3_600_000,
+});
+
+const RANGE_LIMIT = Object.freeze({
+  '1m': 120,
+  '5m': 600,
+  '30m': 1_000,
+  '1h': 1_000,
+});
+
 /**
- * REST polling adapter for a future backend.
+ * REST polling adapter mapped to the simple FastAPI server endpoints:
+ *   GET /readings?limit=1..1000
+ *   GET /latest
+ *   GET /health
  *
- * Expected API contract (adjust these paths to match your server):
- *   GET  /api/v1/gas/status
- *   GET  /api/v1/gas/readings?range=5m
- *   GET  /api/v1/gas/analytics?date=YYYY-MM-DD
- *   PUT  /api/v1/gas/config
- *   PUT  /api/v1/gas/alarm  { "enabled": true|false }
- *
- * GET /status response example:
- * {
- *   "reading": 86,
- *   "timestamp": "2026-11-06T15:16:00.000Z",
- *   "connected": true,
- *   "alarmCommanded": false,
- *   "config": { "warningThreshold": 150, "dangerThreshold": 200, "maxAdc": 255, "staleAfterMs": 10000 },
- *   "hardware": { "sensor": "online", "controller": "online", "connection": "stable" }
- * }
- *
- * Keep server timestamps ISO-8601 or epoch milliseconds and ADC readings numeric.
+ * Normalizes rows from either { timestamp, ADC_val } or { timestamp, value }.
  */
 export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 }) {
   if (!baseUrl) throw new Error('An API base URL is required.');
   const root = baseUrl.replace(/\/$/, '');
   const listeners = new Set();
+  const localConfig = {
+    warningThreshold: 150,
+    dangerThreshold: 200,
+    maxAdc: 255,
+    staleAfterMs: 10_000,
+  };
+  let localAlarm = false;
   let snapshot = null;
   let pollHandle = null;
   let requestInFlight = false;
@@ -37,40 +46,74 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 }) {
     return response.status === 204 ? null : response.json();
   }
 
-  function normalizeStatus(payload) {
-    const timestamp = typeof payload.timestamp === 'number' ? payload.timestamp : Date.parse(payload.timestamp);
-    const config = payload.config ?? {};
-    const reading = payload.reading === null || payload.reading === undefined ? Number.NaN : Number(payload.reading);
-    const connected = Boolean(payload.connected);
-    const safeReading = Number.isFinite(reading) ? reading : null;
-    const maxAdc = Number(config.maxAdc) || 255;
-    const ageMs = Number.isFinite(timestamp) ? Math.max(0, Date.now() - timestamp) : Number.POSITIVE_INFINITY;
+  function toPoint(row) {
+    const raw = row?.ADC_val ?? row?.value;
+    const value = raw === null || raw === undefined || raw === '' ? Number.NaN : Number(raw);
+    const timestamp = typeof row?.timestamp === 'number' ? row.timestamp : Date.parse(row?.timestamp);
+    if (!Number.isFinite(value) || !Number.isFinite(timestamp)) return null;
+    return { timestamp, value };
+  }
+
+  function buildEvents(points, warn, danger) {
+    const events = [];
+    let prevState = null;
+    for (const point of points) {
+      const state = point.value >= danger ? 'danger' : point.value >= warn ? 'warning' : 'normal';
+      if (prevState !== null && state !== prevState) {
+        const title = state === 'danger'
+          ? 'Danger threshold exceeded'
+          : state === 'warning'
+            ? 'Warning threshold exceeded'
+            : 'Gas level returned to normal';
+        const description = state === 'normal'
+          ? `Reading dropped to ${point.value} ADC.`
+          : `Reading reached ${point.value} ADC.`;
+        events.push({
+          id: `${state}-${point.timestamp}`,
+          type: `status-${state}`,
+          category: 'safety',
+          title,
+          description,
+          timestamp: point.timestamp,
+        });
+      }
+      prevState = state;
+    }
+    return events.reverse();
+  }
+
+  function buildSnapshot(points) {
+    const latest = points.length ? points[points.length - 1] : null;
+    const connected = latest !== null;
+    const ageMs = latest ? Math.max(0, Date.now() - latest.timestamp) : Number.POSITIVE_INFINITY;
     let status = 'offline';
-    if (connected && safeReading !== null) {
-      if (safeReading >= Number(config.dangerThreshold ?? 200)) status = 'danger';
-      else if (safeReading >= Number(config.warningThreshold ?? 150)) status = 'warning';
+    if (connected) {
+      if (latest.value >= localConfig.dangerThreshold) status = 'danger';
+      else if (latest.value >= localConfig.warningThreshold) status = 'warning';
       else status = 'normal';
     }
+    const events = buildEvents(points, localConfig.warningThreshold, localConfig.dangerThreshold);
+    const alarmActive = localAlarm || (connected && latest.value >= localConfig.dangerThreshold);
+
     return {
-      reading: connected ? safeReading : null,
-      readingTimestamp: Number.isFinite(timestamp) ? timestamp : null,
+      reading: connected ? latest.value : null,
+      readingTimestamp: latest ? latest.timestamp : null,
       status,
       connected,
-      stale: connected && ageMs > Number(config.staleAfterMs ?? 10_000),
+      stale: connected && ageMs > localConfig.staleAfterMs,
       ageMs,
-      alarmActive: Boolean(payload.alarmCommanded),
-      alarmMode: payload.alarmMode ?? (payload.alarmCommanded ? 'manual' : 'off'),
-      config: {
-        warningThreshold: Number(config.warningThreshold ?? 150),
-        dangerThreshold: Number(config.dangerThreshold ?? 200),
-        maxAdc,
-        staleAfterMs: Number(config.staleAfterMs ?? 10_000),
-      },
+      alarmActive,
+      alarmMode: alarmActive ? 'manual' : 'off',
+      config: { ...localConfig },
       demoState: null,
-      hardware: payload.hardware ?? { sensor: connected ? 'online' : 'offline', controller: 'unknown', connection: connected ? 'stable' : 'lost' },
-      events: Array.isArray(payload.events) ? payload.events.slice(0, 8) : [],
-      allEvents: Array.isArray(payload.events) ? payload.events : [],
-      samples: Array.isArray(payload.samples) ? payload.samples : [],
+      hardware: {
+        sensor: connected ? 'online' : 'offline',
+        controller: 'online',
+        connection: connected ? 'stable' : 'lost',
+      },
+      events: events.slice(0, 8),
+      allEvents: events,
+      samples: points.slice(-20),
       receivedAt: Date.now(),
       error: null,
     };
@@ -82,13 +125,27 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 }) {
     if (requestInFlight) return snapshot;
     requestInFlight = true;
     try {
-      const payload = await request('/api/v1/gas/status');
-      snapshot = normalizeStatus(payload);
+      const result = await request('/readings?limit=200');
+      const rows = Array.isArray(result.readings) ? result.readings : [];
+      const points = rows.map(toPoint).filter(Boolean);
+      snapshot = buildSnapshot(points);
       emit();
       return snapshot;
     } catch (error) {
       if (snapshot) snapshot = { ...snapshot, error: error.message };
-      else snapshot = { error: error.message, status: 'offline', connected: false, reading: null, config: { warningThreshold: 150, dangerThreshold: 200, maxAdc: 255, staleAfterMs: 10_000 }, hardware: { sensor: 'offline', controller: 'unknown', connection: 'lost' }, events: [], allEvents: [], samples: [] };
+      else {
+        snapshot = {
+          error: error.message,
+          status: 'offline',
+          connected: false,
+          reading: null,
+          config: { ...localConfig },
+          hardware: { sensor: 'offline', controller: 'unknown', connection: 'lost' },
+          events: [],
+          allEvents: [],
+          samples: [],
+        };
+      }
       emit();
       throw error;
     } finally {
@@ -99,30 +156,54 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 }) {
   function subscribe(listener) {
     listeners.add(listener);
     if (snapshot) listener(snapshot);
-    refresh().catch(() => {});
-    if (pollHandle === null) pollHandle = globalThis.setInterval(() => refresh().catch(() => {}), pollIntervalMs);
+    refresh().catch(() => { });
+    if (pollHandle === null) pollHandle = globalThis.setInterval(() => refresh().catch(() => { }), pollIntervalMs);
     return () => listeners.delete(listener);
   }
 
   async function getReadings(rangeKey = '5m') {
-    const result = await request(`/api/v1/gas/readings?range=${encodeURIComponent(rangeKey)}`);
-    return Array.isArray(result.points) ? result.points : [];
+    const limit = RANGE_LIMIT[rangeKey] ?? 300;
+    const rangeMs = RANGE_MS[rangeKey] ?? 300_000;
+    const cutoff = Date.now() - rangeMs;
+    const result = await request(`/readings?limit=${limit}`);
+    const rows = Array.isArray(result.readings) ? result.readings : [];
+    return rows.map(toPoint).filter((point) => point !== null && point.timestamp >= cutoff);
   }
 
   async function getDailyReadings(dateString) {
-    const result = await request(`/api/v1/gas/analytics?date=${encodeURIComponent(dateString)}`);
-    return { points: Array.isArray(result.points) ? result.points : [], events: Array.isArray(result.events) ? result.events : [], isDemo: false };
+    const result = await request('/readings?limit=1000');
+    const rows = Array.isArray(result.readings) ? result.readings : [];
+    const points = rows
+      .map(toPoint)
+      .filter((point) => point !== null && dateKey(new Date(point.timestamp)) === dateString);
+    const events = buildEvents(points, localConfig.warningThreshold, localConfig.dangerThreshold);
+    return { points, events, isDemo: false };
   }
 
-  async function updateConfig(config) {
-    await request('/api/v1/gas/config', { method: 'PUT', body: JSON.stringify(config) });
-    await refresh();
-    return snapshot;
+  async function updateConfig(nextConfig) {
+    const warningThreshold = Number(nextConfig.warningThreshold);
+    const dangerThreshold = Number(nextConfig.dangerThreshold);
+    const staleAfterMs = Number(nextConfig.staleAfterMs);
+    if (!Number.isInteger(warningThreshold) || warningThreshold < 0 || warningThreshold >= dangerThreshold) {
+      throw new Error('Warning threshold must be a whole number lower than danger threshold.');
+    }
+    if (!Number.isInteger(dangerThreshold) || dangerThreshold > localConfig.maxAdc) {
+      throw new Error(`Danger threshold must be no higher than ${localConfig.maxAdc}.`);
+    }
+    if (!Number.isInteger(staleAfterMs) || staleAfterMs < 1_000) {
+      throw new Error('Stale timeout must be at least 1 second.');
+    }
+    Object.assign(localConfig, { warningThreshold, dangerThreshold, staleAfterMs });
+    return refresh();
   }
 
   async function setAlarmEnabled(enabled) {
-    await request('/api/v1/gas/alarm', { method: 'PUT', body: JSON.stringify({ enabled }) });
-    await refresh();
+    localAlarm = Boolean(enabled);
+    if (snapshot) {
+      const alarmActive = localAlarm || (snapshot.connected && snapshot.reading >= localConfig.dangerThreshold);
+      snapshot = { ...snapshot, alarmActive, alarmMode: alarmActive ? 'manual' : 'off' };
+      emit();
+    }
   }
 
   async function retry() { return refresh(); }

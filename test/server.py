@@ -7,11 +7,14 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
-DEFAULT_DATA_FILE = Path(__file__).resolve().parent / "gas_readings.csv"
-DATA_FILE = Path(os.getenv("GAS_DATA_FILE", DEFAULT_DATA_FILE))
+# Use GAS_DATA_FILE if provided (e.g. by Makefile), otherwise test/mock_gas_readings.csv
+DATA_FILE = Path(
+    os.getenv("GAS_DATA_FILE", Path(__file__).parent / "mock_gas_readings.csv")
+)
 
 app = FastAPI(title="MQ-2 Gas Sensor API")
 
+# Allow browser pages on another port (like frontend on :5500) to fetch from :8000
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -20,35 +23,16 @@ app.add_middleware(
 )
 
 
-def _read_tail_rows(limit: int) -> list[dict[str, str]]:
+def read_readings(limit: int) -> list[dict[str, str]]:
+    """Read the last `limit` rows from the CSV file."""
     if not DATA_FILE.exists():
         raise HTTPException(
             status_code=404, detail=f"Readings file not found: {DATA_FILE}"
         )
 
-    # Keep only the last 64 KB in memory, even if the file grows large.
-    with DATA_FILE.open("rb") as f:
-        f.seek(0, 2)
-        end = f.tell()
-        f.seek(max(0, end - 65536))
-        text = f.read().decode("utf-8", errors="ignore")
-
-    lines = text.splitlines()
-    # If we started midway through the file, discard the partial first line.
-    if end > 65536 and lines:
-        lines = lines[1:]
-
-    if not lines:
-        return []
-
-    # When tailing mid-file, prepend the CSV header so DictReader maps columns properly.
-    if end > 65536 and not lines[0].startswith("timestamp,"):
-        with DATA_FILE.open("r", encoding="utf-8", errors="ignore") as f:
-            header = f.readline().strip()
-        if header:
-            lines.insert(0, header)
-
-    return list(deque(csv.DictReader(lines), maxlen=limit))
+    with DATA_FILE.open("r", encoding="utf-8", errors="ignore") as f:
+        # deque(..., maxlen=limit) keeps only the last `limit` rows in memory
+        return list(deque(csv.DictReader(f), maxlen=limit))
 
 
 @app.get("/health")
@@ -62,12 +46,12 @@ def health():
 
 @app.get("/readings")
 def readings(limit: int = Query(default=100, ge=1, le=1000)):
-    return {"readings": _read_tail_rows(limit)}
+    return {"readings": read_readings(limit)}
 
 
 @app.get("/latest")
 def latest():
-    rows = _read_tail_rows(1)
+    rows = read_readings(1)
     if not rows:
         raise HTTPException(status_code=404, detail="No readings recorded yet")
     return rows[0]
@@ -83,7 +67,7 @@ def dashboard():
         <h1>Gas sensor readings</h1>
         <p id="status">Loading…</p>
         <table border="1">
-          <thead><tr><th>Timestamp</th><th>Value</th></tr></thead>
+          <thead><tr><th>Timestamp</th><th>ADC Value</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
 
@@ -104,7 +88,7 @@ def dashboard():
                 const value = document.createElement("td");
 
                 timestamp.textContent = reading.timestamp;
-                value.textContent = reading.value;
+                value.textContent = reading.ADC_val ?? reading.value ?? "";
                 tr.append(timestamp, value);
                 tbody.appendChild(tr);
               }
