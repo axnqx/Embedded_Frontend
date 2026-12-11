@@ -2,7 +2,7 @@ import csv
 import math
 import random
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 # Hardware configuration (uses GPIO4 for buzzer so GPIO2/GPIO3 stay free for I2C)
@@ -14,7 +14,7 @@ V_REF = 5  # ADC reference voltage (use 3.3 or level-shift I2C if powered at 5V)
 VC = 5
 
 SAMPLE_INTERVAL_SEC = 1
-Out_File = Path(__file__).parent / "mock_gas_readings.csv"
+Out_File = Path(__file__).parent / "mock_sensor_readings.csv"
 
 
 def generate_reading(step: int) -> int:
@@ -32,7 +32,9 @@ def main() -> None:
     with Out_File.open("a", newline="", buffering=1, encoding="utf-8") as f:
         writer = csv.writer(f)
         if Out_File.stat().st_size == 0:
-            writer.writerow(["timestamp", "ADC_val", "V_out", "Estimated R_s"])
+            writer.writerow(
+                ["timestamp", "ADC_val", "V_out", "Estimated R_s", "alarm_active"]
+            )
 
         print(f"Logging Mock ADC readings to {Out_File} ...")
         step = 0
@@ -42,12 +44,16 @@ def main() -> None:
             V_out = (value / 255.0) * V_REF
             timestamp = datetime.now().isoformat(timespec="seconds")
 
+            alarm_active = value >= ALARM_THRESHOLD
+
             if 0 < V_out <= VC:
                 # sensor resistance calculation..........
                 R_s = RL_OHMS * ((VC / V_out) - 1)
 
                 print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | Rs: {R_s:.0f} ohms")
-                writer.writerow([timestamp, value, round(V_out, 3), round(R_s)])
+                writer.writerow(
+                    [timestamp, value, round(V_out, 3), round(R_s), alarm_active]
+                )
             else:
                 print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | can't calculate Rs")
 
