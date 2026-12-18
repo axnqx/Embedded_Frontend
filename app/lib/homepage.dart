@@ -1,108 +1,212 @@
-import 'dart:async';
-
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+
+import 'data/gas_repository.dart';
+import 'models/gas_reading.dart';
+import 'widgets/gas_line_chart.dart';
+
+const databaseUrl = String.fromEnvironment(
+  'FIREBASE_DATABASE_URL',
+  defaultValue:
+      'https://fcm-rpi-e9364-default-rtdb.asia-southeast1.firebasedatabase.app',
+);
 
 class MyHome extends StatefulWidget {
   const MyHome({super.key});
-
   @override
   State<MyHome> createState() => _MyHomeState();
 }
 
 class _MyHomeState extends State<MyHome> {
-  int _adcValue = 0;
-  double _vOut = 0.0;
-  double _estimatedRs = 0.0;
-  bool _alarmActive = false;
-
-  // Track the subscription so we can cancel it when the widget closes
-  StreamSubscription<DatabaseEvent>? _dbSubscription;
+  late final GasRepository _repository;
 
   @override
   void initState() {
     super.initState();
-    _listenToDatabase();
-  }
-
-  void _listenToDatabase() {
-    // Explicitly specify your Singapore database URL!
-    final databaseRef = FirebaseDatabase.instanceFor(
-      app: Firebase.app(),
-      databaseURL:
-          'https://fcm-rpi-e9364-default-rtdb.asia-southeast1.firebasedatabase.app',
-    ).ref('sensor_logs');
-
-    _dbSubscription = databaseRef.limitToLast(1).onValue.listen((event) {
-      final Map<dynamic, dynamic>? data =
-          event.snapshot.value as Map<dynamic, dynamic>?;
-
-      if (data != null && data.isNotEmpty) {
-        final String pushKey = data.keys.first.toString();
-        final Map<String, dynamic> latestReading = Map<String, dynamic>.from(
-          data[pushKey],
-        );
-
-        // Call setState here to update your UI!
-        setState(() {
-          _adcValue = latestReading['adc_value'] ?? 0;
-          _vOut = (latestReading['v_out'] as num?)?.toDouble() ?? 0.0;
-          _estimatedRs =
-              (latestReading['estimated_rs'] as num?)?.toDouble() ?? 0.0;
-          _alarmActive = latestReading['alarm_active'] ?? false;
-        });
-      }
-    });
+    _repository = GasRepository(app: Firebase.app(), databaseUrl: databaseUrl);
   }
 
   @override
-  void dispose() {
-    _dbSubscription?.cancel(); // Cancel subscription to prevent memory leaks
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MQ-2 Gas Monitor',
-      theme: ThemeData(brightness: Brightness.dark),
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        appBar: AppBar(title: const Text('R-Pi MQ-2 Monitor')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: Padding(
+        padding: const EdgeInsets.all(8),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.asset('assets/gasguard_logo.png'),
+        ),
+      ),
+      title: const Text('GasGuard'),
+      actions: [
+        StreamBuilder<List<GasReading>>(
+          stream: _repository.watchReadings(limit: 1),
+          builder: (context, snapshot) => Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Icon(
+              Icons.circle,
+              size: 12,
+              color: snapshot.hasData ? Colors.greenAccent : Colors.grey,
+            ),
+          ),
+        ),
+      ],
+    ),
+    body: StreamBuilder<List<GasReading>>(
+      stream: _repository.watchReadings(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _Message('Could not read Firebase: ${snapshot.error}');
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final readings = snapshot.data!;
+        if (readings.isEmpty) return const _Message('Waiting for sensor data…');
+        final latest = readings.last;
+        return RefreshIndicator(
+          onRefresh: () async => setState(() {}),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
-              Text(
-                _alarmActive ? '⚠️ GAS LEAK DETECTED ⚠️' : '✅ Safe',
-                style: TextStyle(
-                  fontSize: 22,
-                  color: _alarmActive ? Colors.red : Colors.green,
-                  fontWeight: FontWeight.bold,
+              _AlarmCard(reading: latest),
+              const SizedBox(height: 16),
+              _MetricGrid(reading: latest),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Live ADC history',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Last ${readings.length} readings',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      GasLineChart(readings: readings),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 30),
-              Text(
-                'ADC Value: $_adcValue',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Voltage: ${_vOut.toStringAsFixed(2)} V',
-                style: const TextStyle(fontSize: 18),
-              ),
-              Text(
-                'Rs: ${_estimatedRs.toStringAsFixed(0)} Ω',
-                style: const TextStyle(fontSize: 18),
               ),
             ],
           ),
+        );
+      },
+    ),
+  );
+}
+
+class _AlarmCard extends StatelessWidget {
+  const _AlarmCard({required this.reading});
+  final GasReading reading;
+  @override
+  Widget build(BuildContext context) {
+    final alarm = reading.alarmActive;
+    return Card(
+      color: alarm ? Colors.red.shade900 : Colors.teal.shade900,
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: Icon(
+          alarm ? Icons.warning_amber_rounded : Icons.shield_outlined,
+          size: 42,
+        ),
+        title: Text(
+          alarm ? 'GAS ALERT' : 'System safe',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          alarm ? 'Hardware alarm is active' : 'Monitoring sensor readings',
         ),
       ),
     );
   }
+}
+
+class _MetricGrid extends StatelessWidget {
+  const _MetricGrid({required this.reading});
+  final GasReading reading;
+  @override
+  Widget build(BuildContext context) => GridView.count(
+    crossAxisCount: 2,
+    crossAxisSpacing: 12,
+    mainAxisSpacing: 12,
+    childAspectRatio: 1.8,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    children: [
+      _Metric(
+        label: 'ADC value',
+        value: reading.adcValue.toStringAsFixed(0),
+        icon: Icons.sensors,
+      ),
+      _Metric(
+        label: 'Voltage',
+        value: '${reading.voltage.toStringAsFixed(2)} V',
+        icon: Icons.bolt,
+      ),
+      _Metric(
+        label: 'Resistance',
+        value: '${reading.sensorResistance.toStringAsFixed(0)} Ω',
+        icon: Icons.tune,
+      ),
+      _Metric(
+        label: 'Updated',
+        value: _time(reading.timestamp),
+        icon: Icons.schedule,
+      ),
+    ],
+  );
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  value,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+String _time(DateTime value) =>
+    '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}:${value.second.toString().padLeft(2, '0')}';
+
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(text, textAlign: TextAlign.center),
+    ),
+  );
 }
