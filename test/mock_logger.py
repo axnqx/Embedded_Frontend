@@ -1,68 +1,91 @@
+"""A sensor simulator with irregular sampling and sustained gas events."""
+
 import csv
-import math
 import random
 import time
-from datetime import datetime
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
-# Hardware configuration (uses GPIO4 for buzzer so GPIO2/GPIO3 stay free for I2C)
-ALARM_THRESHOLD = 150
-
-# MQ-2 voltage-divider parameters (typical module RL is 10 kOhm)
+WARNING_THRESHOLD = 150
+CRITICAL_THRESHOLD = 190
 RL_OHMS = 10000
-V_REF = 5  # ADC reference voltage (use 3.3 or level-shift I2C if powered at 5V)
+V_REF = 5
 VC = 5
+OUT_FILE = Path(
+    os.getenv("MOCK_DATA_FILE", Path(__file__).parent / "mock_sensor_readings.csv")
+)
 
-SAMPLE_INTERVAL_SEC = 1
-Out_File = Path(__file__).parent / "mock_sensor_readings.csv"
 
+class SensorScenario:
+    """Keep an event active for a random duration instead of a short spike."""
 
-def generate_reading(step: int) -> int:
-    """Generate realistic MQ-2 8-bit ADC values (baseline ~135 with occasional spikes >= 150)."""
-    baseline = 136 + int(4 * math.sin(step / 8.0)) + random.randint(-2, 2)
-    # Every ~30 steps, simulate a temporary gas spike for ~8 steps
-    if 22 <= (step % 30) <= 29:
-        spike = 22 - abs((step % 30) - 25) * 4
-        return max(0, min(255, baseline + spike + random.randint(-2, 3)))
-    return max(0, min(255, baseline))
+    def __init__(self) -> None:
+        self.event_until = 0.0
+        self.next_event_at = time.monotonic() + random.uniform(15, 45)
+        self.peak = 0
+
+    def reading(self, now: float) -> int:
+        if now >= self.next_event_at and now >= self.event_until:
+            duration = random.uniform(25, 90)
+            self.event_until = now + duration
+            self.next_event_at = self.event_until + random.uniform(30, 120)
+            self.peak = random.randint(165, 230)
+            print(
+                f"Mock gas event started for about {duration:.0f}s (peak {self.peak})"
+            )
+
+        baseline = 135 + random.gauss(0, 2.5)
+        if now < self.event_until:
+            remaining = self.event_until - now
+            # Keep the value above the threshold for most of the event, then
+            # taper down so the alarm has a realistic recovery period.
+            phase = min(1.0, max(0.0, (self.event_until - remaining) / 12))
+            recovery = min(1.0, remaining / 12)
+            strength = min(phase, recovery)
+            value = baseline + (self.peak - 135) * max(0.7, strength)
+        else:
+            value = baseline
+        return max(0, min(255, round(value)))
 
 
 def main() -> None:
-    Out_File.parent.mkdir(parents=True, exist_ok=True)
-    with Out_File.open("a", newline="", buffering=1, encoding="utf-8") as f:
-        writer = csv.writer(f)
-        if Out_File.stat().st_size == 0:
+    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    needs_header = not OUT_FILE.exists() or OUT_FILE.stat().st_size == 0
+    with OUT_FILE.open("a", newline="", buffering=1, encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        if needs_header:
             writer.writerow(
-                ["timestamp", "ADC_val", "V_out", "Estimated R_s", "alarm_active"]
+                ["timestamp", "ADC_val", "V_out", "Estimated R_s", "alarm_status"]
             )
 
-        print(f"Logging Mock ADC readings to {Out_File} ...")
-        step = 0
+        scenario = SensorScenario()
+        last_alarm_status = "normal"
+        print(f"Logging mock readings to {OUT_FILE}; samples use random intervals")
         while True:
-            value = generate_reading(step)
-            # conversion of the value to ppm referance voltage is 5V
-            V_out = (value / 255.0) * V_REF
-            timestamp = datetime.now().isoformat(timespec="seconds")
-
-            alarm_active = value >= ALARM_THRESHOLD
-
-            if 0 < V_out <= VC:
-                # sensor resistance calculation..........
-                R_s = RL_OHMS * ((VC / V_out) - 1)
-
-                print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | Rs: {R_s:.0f} ohms")
-                writer.writerow(
-                    [timestamp, value, round(V_out, 3), round(R_s), alarm_active]
-                )
-            else:
-                print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | can't calculate Rs")
-
-            if value >= ALARM_THRESHOLD:
-                # not the direct ADC value needed calculated value ig but ADC value also works...
-                print("Gas threshold detected")
-
-            step += 1
-            time.sleep(SAMPLE_INTERVAL_SEC)
+            value = scenario.reading(time.monotonic())
+            voltage = (value / 255.0) * V_REF
+            resistance = RL_OHMS * ((VC / voltage) - 1) if 0 < voltage <= VC else 0
+            alarm_status = (
+                "critical"
+                if value >= CRITICAL_THRESHOLD
+                else "warning"
+                if value >= WARNING_THRESHOLD
+                else "recovered"
+                if last_alarm_status in {"warning", "critical"}
+                else "normal"
+            )
+            last_alarm_status = (
+                alarm_status if alarm_status != "recovered" else "normal"
+            )
+            timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            writer.writerow(
+                [timestamp, value, round(voltage, 3), round(resistance), alarm_status]
+            )
+            print(
+                f"ADC: {value:3d} | status={alarm_status} | next sample in variable delay"
+            )
+            time.sleep(random.uniform(0.8, 2.5))
 
 
 if __name__ == "__main__":

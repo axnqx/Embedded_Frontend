@@ -8,7 +8,8 @@ from gpiozero import Buzzer
 
 # Hardware configuration (uses GPIO4 for buzzer so GPIO2/GPIO3 stay free for I2C)
 BUZZER_PIN = 4
-ALARM_THRESHOLD = 150
+WARNING_THRESHOLD = 150
+CRITICAL_THRESHOLD = 190
 
 # MQ-2 voltage-divider parameters (typical module RL is 10 kOhm)
 RL_OHMS = 10000
@@ -43,17 +44,23 @@ def main() -> None:
             writer = csv.writer(f)
             if Out_File.stat().st_size == 0:
                 writer.writerow(
-                    ["timestamp", "ADC_val", "V_out", "Estimated R_s", "alarm_active"]
+                    ["timestamp", "ADC_val", "V_out", "Estimated R_s", "alarm_status"]
                 )
 
             print(f"Logging real ADC readings to {Out_File} ...")
+            last_alarm_status = "normal"
             while True:
                 value = read_pcf8591(bus, AIN)  # 8-bit ADC reading (0-255)
                 # conversion of the value to ppm referance voltage is 5V
                 V_out = (value / 255.0) * V_REF
                 timestamp = datetime.now().isoformat(timespec="seconds")
 
-                alarm_active = value >= ALARM_THRESHOLD
+                alarm_status = (
+                    "critical" if value >= CRITICAL_THRESHOLD
+                    else "warning" if value >= WARNING_THRESHOLD
+                    else "recovered" if last_alarm_status in {"warning", "critical"} else "normal"
+                )
+                last_alarm_status = alarm_status if alarm_status != "recovered" else "normal"
 
                 if 0 < V_out <= VC:
                     # sensor resistance calculation..........
@@ -61,12 +68,12 @@ def main() -> None:
 
                     print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | Rs: {R_s:.0f} ohms")
                     writer.writerow(
-                        [timestamp, value, round(V_out, 3), round(R_s), alarm_active]
+                        [timestamp, value, round(V_out, 3), round(R_s), alarm_status]
                     )
                 else:
                     print(f"ADC: {value:3d} | Vout: {V_out:.3f} V | can't calculate Rs")
 
-                if value >= ALARM_THRESHOLD:
+                if alarm_status in {"warning", "critical"}:
                     # not the direct ADC value needed calculated value ig but ADC value also works...
                     print("Gas threshold detected")
                     buzzer.on()

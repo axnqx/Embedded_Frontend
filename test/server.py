@@ -7,10 +7,12 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
-# Use GAS_DATA_FILE if provided (e.g. by Makefile), otherwise test/mock_gas_readings.csv
+# Use GAS_DATA_FILE if provided (e.g. by Makefile), otherwise test/mock_sensor_readings.csv
 DATA_FILE = Path(
-    os.getenv("GAS_DATA_FILE", Path(__file__).parent / "mock_gas_readings.csv")
+    os.getenv("GAS_DATA_FILE", Path(__file__).parent / "mock_sensor_readings.csv")
 )
+WARNING_THRESHOLD = 150
+CRITICAL_THRESHOLD = 190
 
 app = FastAPI(title="MQ-2 Gas Sensor API")
 
@@ -35,6 +37,30 @@ def read_readings(limit: int) -> list[dict[str, str]]:
         return list(deque(csv.DictReader(f), maxlen=limit))
 
 
+def normalize(row: dict[str, str]) -> dict:
+    value = float(row.get("ADC_val", row.get("value", 0)) or 0)
+    alarm_status = row.get("alarm_status")
+    if alarm_status not in {"normal", "warning", "critical", "recovered"}:
+        alarm_status = (
+            "critical"
+            if value >= CRITICAL_THRESHOLD
+            else "warning"
+            if value >= WARNING_THRESHOLD
+            else "normal"
+        )
+    return {
+        "timestamp": row.get("timestamp"),
+        "adc_value": int(value) if value.is_integer() else value,
+        "voltage": float(row.get("V_out", row.get("v_out", 0)) or 0),
+        "sensor_resistance": float(
+            row.get("Estimated R_s", row.get("estimated_rs", 0)) or 0
+        ),
+        "alarm_status": alarm_status,
+        "threshold": WARNING_THRESHOLD,
+        "critical_threshold": CRITICAL_THRESHOLD,
+    }
+
+
 @app.get("/health")
 def health():
     return {
@@ -46,7 +72,7 @@ def health():
 
 @app.get("/readings")
 def readings(limit: int = Query(default=100, ge=1, le=1000)):
-    return {"readings": read_readings(limit)}
+    return {"readings": [normalize(row) for row in read_readings(limit)]}
 
 
 @app.get("/latest")
@@ -54,7 +80,7 @@ def latest():
     rows = read_readings(1)
     if not rows:
         raise HTTPException(status_code=404, detail="No readings recorded yet")
-    return rows[0]
+    return normalize(rows[0])
 
 
 @app.get("/dashboard", response_class=HTMLResponse)

@@ -7,8 +7,11 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
-# Use GAS_DATA_FILE if provided (e.g. by Makefile), otherwise backend/gas_readings.csv
-DATA_FILE = Path(os.getenv("GAS_DATA_FILE", Path(__file__).parent / "gas_readings.csv"))
+# Use GAS_DATA_FILE if provided (e.g. by Makefile), otherwise backend/sensor_readings.csv
+DATA_FILE = Path(
+    os.getenv("GAS_DATA_FILE", Path(__file__).parent / "sensor_readings.csv")
+)
+ALARM_THRESHOLD = int(os.getenv("ALARM_THRESHOLD", "150"))
 
 app = FastAPI(title="MQ-2 Gas Sensor API")
 
@@ -19,6 +22,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def normalize(row):
+    value = float(row.get("ADC_val", row.get("value", 0)) or 0)
+    alarm_status = row.get("alarm_status")
+    if alarm_status not in {"normal", "warning", "critical", "recovered"}:
+        alarm = row.get("alarm_active")
+        alarm_status = (
+            (
+                "warning"
+                if str(alarm).lower() in {"true", "1", "yes", "on"}
+                else "warning"
+                if value >= ALARM_THRESHOLD
+                else "normal"
+            )
+            if alarm is not None
+            else ("warning" if value >= ALARM_THRESHOLD else "normal")
+        )
+    return {
+        "timestamp": row.get("timestamp"),
+        "adc_value": int(value) if value.is_integer() else value,
+        "voltage": float(row.get("V_out", row.get("v_out", 0)) or 0),
+        "sensor_resistance": float(
+            row.get("Estimated R_s", row.get("estimated_rs", 0)) or 0
+        ),
+        "alarm_status": alarm_status,
+        "alarm_active": alarm_status in {"warning", "critical"},
+        "threshold": ALARM_THRESHOLD,
+    }
+
+
+def latest_state():
+    rows = read_readings(1)
+    if not rows:
+        raise HTTPException(status_code=404, detail="No readings recorded yet")
+    return normalize(rows[0])
 
 
 def read_readings(limit: int) -> list[dict[str, str]]:
@@ -44,15 +83,12 @@ def health():
 
 @app.get("/readings")
 def readings(limit: int = Query(default=100, ge=1, le=1000)):
-    return {"readings": read_readings(limit)}
+    return {"readings": [normalize(row) for row in read_readings(limit)]}
 
 
 @app.get("/latest")
 def latest():
-    rows = read_readings(1)
-    if not rows:
-        raise HTTPException(status_code=404, detail="No readings recorded yet")
-    return rows[0]
+    return latest_state()
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
