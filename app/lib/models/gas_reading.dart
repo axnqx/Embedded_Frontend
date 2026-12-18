@@ -4,14 +4,14 @@ class GasReading {
     required this.adcValue,
     required this.voltage,
     required this.sensorResistance,
-    required this.alarmActive,
+    required this.alarmStatus,
   });
 
   final DateTime timestamp;
   final double adcValue;
   final double voltage;
   final double sensorResistance;
-  final bool alarmActive;
+  final String alarmStatus;
 
   factory GasReading.fromMap(Map<dynamic, dynamic> map) {
     final rawTimestamp = map['timestamp']?.toString();
@@ -22,13 +22,23 @@ class GasReading {
       sensorResistance: _number(
         map['sensor_resistance'] ?? map['estimated_rs'] ?? map['Estimated R_s'],
       ),
-      alarmActive: _bool(map['alarm_active'] ?? map['alarm']),
+      alarmStatus: _status(
+        map['alarm_status'],
+        map['alarm_active'] ?? map['alarm'],
+      ),
     );
   }
 
   static double _number(Object? value) =>
       value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
 
-  static bool _bool(Object? value) =>
-      value == true || value.toString().toLowerCase() == 'true';
+  static String _status(Object? status, Object? legacyAlarm) {
+    final normalized = status?.toString().toLowerCase();
+    if ({'normal', 'warning', 'critical', 'recovered'}.contains(normalized)) {
+      return normalized!;
+    }
+    return legacyAlarm == true || legacyAlarm.toString().toLowerCase() == 'true'
+        ? 'warning'
+        : 'normal';
+  }
 }

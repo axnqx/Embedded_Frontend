@@ -107,21 +107,34 @@ class _AlarmCard extends StatelessWidget {
   final GasReading reading;
   @override
   Widget build(BuildContext context) {
-    final alarm = reading.alarmActive;
+    final alarm = reading.alarmStatus;
+    final critical = alarm == 'critical';
     return Card(
-      color: alarm ? Colors.red.shade900 : Colors.teal.shade900,
+      color: critical
+          ? Colors.red.shade900
+          : alarm == 'warning'
+          ? Colors.orange.shade900
+          : Colors.teal.shade900,
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
         leading: Icon(
-          alarm ? Icons.warning_amber_rounded : Icons.shield_outlined,
+          alarm == 'normal'
+              ? Icons.shield_outlined
+              : Icons.warning_amber_rounded,
           size: 42,
         ),
         title: Text(
-          alarm ? 'GAS ALERT' : 'System safe',
+          alarm.toUpperCase(),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Text(
-          alarm ? 'Hardware alarm is active' : 'Monitoring sensor readings',
+          alarm == 'critical'
+              ? 'Critical gas level'
+              : alarm == 'warning'
+              ? 'Elevated gas level'
+              : alarm == 'recovered'
+              ? 'Gas level recovered'
+              : 'Monitoring sensor readings',
         ),
       ),
     );
