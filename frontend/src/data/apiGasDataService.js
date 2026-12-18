@@ -20,6 +20,7 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
 
   const root = baseUrl.trim().replace(/\/$/, '');
   const listeners = new Set();
+  const config = { warningThreshold: 150, dangerThreshold: 190, maxAdc: 255, staleAfterMs: 10_000 };
   let snapshot = null;
   let pollHandle = null;
   let requestInFlight = false;

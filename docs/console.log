@@ -1,0 +1,558 @@
+    1  sudo aptt update
+    2  sudo apt update
+    3  python -v
+    4  sudo apt install neofetch
+    5  ls
+    6  ll
+    7  ls
+    8  neofetch
+    9  nano .bashrc 
+   10  source .bashrc
+   11  sudo apt install htop
+   12  raspinfo
+   13  ls
+   14  ll
+   15  cd Public/
+   16  ls
+   17  cd ~
+   18  ls
+   19  ll
+   20  sudo apt update
+   21  neofetch
+   22  sudo apt search idle
+   23  sudo apt install nvim
+   24  sudo apt install neovim
+   25  ls
+   26  cd Public/
+   27  ls
+   28  nano abc.py
+   29  exit
+   30  ls
+   31  ll
+   32  neofetch
+   33  sudo apt install git
+   34  cd Templates/
+   35  ls
+   36  git clone https://github.com/Shnku/.dot_files.git
+   37  cd .dot_files/
+   38  ls
+   39  sudo apt install bat eza
+   40  sudo apt install bat exa
+   41  exa
+   42  exa -a
+   43  exa -la
+   44  ls -la
+   45  cat README.md 
+   46  bat README.md 
+   47  sudo apt install bat
+   48  bat README.md 
+   49  bat
+   50  batcat README.md 
+   51  batcat  --plain README.md 
+   52  batcat README.md 
+   53  ls ~/.config/
+   54  cp -rv nvim/ ~/.config/nvim
+   55  nvim
+   56  cd ~/.config/nvim/
+   57  ls
+   58  lvim
+   59  lazyvim
+   60  ls
+   61  ll
+   62  nvim .
+   63  cd ~
+   64  git clone https://github.com/LazyVim/starter ~/.config/nvim
+   65  rm -rf ~/.config/nvim/
+   66  git clone https://github.com/LazyVim/starter ~/.config/nvim
+   67  nvim
+   68  lazyvim
+   69  sudo apt install code
+   70  rm -rf ~/.config/nvim/.git
+   71  nvim
+   72  apt search gpio
+   73  pinout
+   74  ip adder
+   75  ip addr
+   76  ls
+   77  batr Public/abc.py 
+   78  batcat Public/abc.py 
+   79  ls
+   80  ll
+   81  ld Downloads/
+   82  cd Downloads/
+   83  ls
+   84  mv * ../Documents/
+   85  cd ../Documents/
+   86  code .
+   87  sudo apt update && sudo apt upgrade -y
+   88  cd ../Public/
+   89  ls
+   90  ll
+   91  cp ../Documents/intro\ to\ raspberry\ pi.md .
+   92  ls
+   93  ll
+   94  ls
+   95  code .
+   96  sudo pinctrl
+   97  pinmode
+   98  ls
+   99  pinout
+  100  sudo apt install pinctrl
+  101  rspi-gpio
+  102  rpsi-gpio
+  103  sudo apt install cmake
+  104  cd ../Downloads/
+  105  wget https://github.com/raspberrypi/utils/archive/refs/heads/master.zip
+  106  unzip master.zip
+  107  cd utils-master/pinctrl
+  108  ls
+  109  gpiodetect
+  110  gpiodetect  
+  111  cmake .
+  112  make
+  113  make install
+  114  sudo make install
+  115  which pinctrl
+  116  pinctrl --help
+  117  pinctrl help
+  118  pinctrl get
+  119  sudo pinctrl
+  120  cd Public/
+  121  ls
+  122  nano lled_dance.py 
+  123  nano lled_dance.py -n
+  124  nano -l lled_dance.py 
+  125  ls
+  126  python lled_dance.py 
+  127  nano -l lled_dance.py 
+  128  python lled_dance.py 
+  129  python lled_dance.py 
+  130  pinctrl
+  131  pinctrl 2 op dh
+  132  pinctrl 17 op dh
+  133  pinctrl 17 op dl
+  134  python lled_dance.py 
+  135  nano -l lled_dance.py 
+  136  python lled_dance.py 
+  137  nano -l lled_dance.py 
+  138  python lled_dance.py 
+  139  l;s
+  140  ls
+  141  neofetch
+  142  shutdown now
+  143  ip addr
+  144  pinctrl 17 op dh
+  145  pinctrl 17 op dl
+  146  pinctrl 22 op dh
+  147  pinctrl 22 op dl
+  148  pinctrl 27 op dl
+  149  pinctrl 27 op 
+  150  pinctrl 2 op dh
+  151  sudo pinctrl 2 op dh
+  152  sudo pinctrl 3 op dh
+  153  sudo pinctrl 4 op dh
+  154  sudo pinctrl 17 op dh
+  155  sudo pinctrl 27 op dh
+  156  sudo pinctrl 22 op dh
+  157  sudo pinctrl 2 op dl
+  158  sudo pinctrl 2 op dh
+  159  sudo pinctrl 22 op dh
+  160  python
+  161  ls
+  162  ll
+  163  sudo apt update 
+  164  sudo apt install mcpe
+  165  apt search minecraft
+  166  cd Downloads/
+  167  ls
+  168  unzip minecraft-pi-0.1.1.tar.gz.zip 
+  169  ll
+  170  tar -xvf minecraft-pi-0.1.1.tar.gz mcpi/
+  171  ll
+  172  cd mcpi/
+  173  ll
+  174  ./minecraft-pi 
+  175  cat Ho
+  176  cat HOW_TO_RUN.txt 
+  177  ./minecraft-pi 
+  178  sudo apt install minecraft-pi
+  179  ls /opt/
+  180  cd ~/Public/
+  181  ll
+  182  i2cdetect -y 1
+  183  i2cdetect --help
+  184  i2cdetect -h
+  185  man i2cdetect 
+  186  i2cdetect -y 1
+  187  i2cget -y 1 0x48 0x40
+  188  i2cget -y 1 0x48 
+  189  i2cdetect -h
+  190  i2cget -y 1 0x48 
+  191  i2cdetect -h
+  192  i2cget -y 1 0x48 
+  193  i2cget -y 1 0x48 0x40
+  194  i2cget -y 1 0x48 
+  195  i2cget -y 1 0x48 0x40
+  196  i2cget -y 1 0x48 
+  197  i2cget -y 1 0x48 0x40
+  198  i2cget -y 1 0x48 
+  199  i2cget -y 1 0x48 0x40 && i2cget -y 1 0x48
+  200  i2cget -y 1 0x48 0x40;  i2cget -y 1 0x48
+  201  i2cget -y 1 0x48 0x40
+  202  i2cget -y 1 0x48
+  203  i2cget -y 1 0x48 0x40
+  204  i2cget -y 1 0x48
+  205  i2cget -y 1 0x48 0x40
+  206  i2cget -y 1 0x48
+  207  i2cget -y 1 0x48 0x40;  i2cget -y 1 0x48
+  208  ls
+  209  python gas_sensor.py 
+  210  ls
+  211  python gas_sensor.py 
+  212  [A
+  213  python gas_sensor.py 
+  214  pinmode
+  215  python buzzer.py 
+  216  python gas_sensor.py 
+  217  python buzzer.py 
+  218  pinctrl 
+  219  pinctrl 17 op dh
+  220  pinctrl 17 op dl
+  221  pinctrl 17 op dh
+  222  pinctrl 17 op dl
+  223  pinctrl 17 op dh
+  224  pinctrl 17 op dl
+  225  pinctrl 17 op dh
+  226  pinctrl 17 op dl
+  227  pinctrl 17 op dh
+  228  pinctrl 17 op dl
+  229  pinctrl 17 op dh
+  230  pinctrl 17 op dl
+  231  pinctrl 17 op dh
+  232  pinctrl 17 op dl
+  233  pinctrl 17 op dh
+  234  pinctrl 17 op dl
+  235  pinctrl 17 op dh
+  236  python gas_sensor.py 
+  237  pinctrl 2 op dh
+  238  pinctrl 2 op dl
+  239  pinctrl 2 op dh
+  240  pinctrl 23  op dh
+  241  pinctrl 24  op dh
+  242  pinctrl 23  op dh
+  243  python gas_sensor\ copy.py 
+  244  ip addr5
+  245  ip addr
+  246  python gas_sensor\ copy.py 
+  247  sudo raspi-config 
+  248  ls
+  249  python3 -m http.server
+  250  python server.py 
+  251  python server.py &
+  252  python gas_sensor\ copy.py 
+  253  python server.py &
+  254  ps 
+  255  kill 16225
+  256  python server.py &
+  257  python gas_sensor\ copy.py 
+  258  python gas_sensor.py 
+  259  /usr/bin/python
+  260  python gas_sensor.py 
+  261  fastapi
+  262  sudo apt install python3-fastapi
+  263  sudo apt install python3-requests
+  264  fastapi dev server.py 
+  265  sudo apt update && sudo apt upgrade -y
+  266  ls
+  267  cd Public/
+  268  ls
+  269  code .
+  270  ls
+  271  curl -LsSf https://astral.sh/uv/install.sh | sh
+  272  ls
+  273  fastapi --help
+  274  uvicorn
+  275  which python3-fastapi?
+  276  which python3-fastapi
+  277  sudo apt install uv
+  278  uv
+  279  pip install fastapi
+  280  python gas_sensor
+  281  python gas_sensor.py 
+  282  ls
+  283  python buzzer.py 
+  284  python -m venv .venv
+  285  source .venv/bin/activate
+  286  pip install fastapi requests
+  287  deactivate 
+  288  python3 -m venv .venv
+  289  source .venv/bin/activate
+  290  pip install fastapi requests gpiozero
+  291  uv tool install fastapi requests 
+  292  deactivate 
+  293  ls
+  294  sudo apt install helix
+  295  sudo add-apt-repository ppa:maveonair/helix-editor
+  296  sudo apt update
+  297  sudo apt install helix
+  298  ls
+  299  board
+  300  pinout
+  301  pinctrl 17 op dh
+  302  pinctrl 17 op dl
+  303  pinctrl 17 op dh
+  304  pinctrl 17 op dl
+  305  pinctrl 17 op dh
+  306  pinctrl 17 op dl
+  307  cd Public/
+  308  python buzzer.py 
+  309  pinctrl 
+  310  pinctrl op dh 17
+  311  history | grep pinctrl
+  312  pinctrl 17 op dh
+  313  uv tool install fastapi
+  314  uv tool install requests
+  315  uv tool install fastapi-cli
+  316  fastapi dev server.py
+  317  uvx uvicorn server:app --host 0.0.0.0 --port 8000
+  318  uvx uvicorn  --with fastapi server:app --host 0.0.0.0 --port 8000
+  319  uvx --with fastapi uvicorn server:app --host 0.0.0.0 --port 8000
+  320  ls
+  321  python gas_sensor.py 
+  322  python
+  323  uv tool install smbus2
+  324  ip addr
+  325  i2cdetect 1 -y 0x48
+  326  history | grep i2c
+  327  i2cdetect -y 1
+  328  i2cdetect -y 1 0x48
+  329  i2cdetect -y 1 0x48 0x40
+  330  i2cdetect -y 1
+  331  i2cget -y 1
+  332  i2cget -y 1 0x48
+  333  i2cget -y 1 0x48 0x40
+  334  i2cget -y 1 0x40
+  335  i2cget -y 1 0x48 
+  336  i2cdetect -y 1
+  337  sudo i2cdetect –y 1 or sudo i2cdetect –y 0
+  338  sudo i2cdetect –y 1
+  339  i2cdetect –y 1
+  340  i2cdetect –y 
+  341  i2cdetect –y 1 0x48
+  342  i2cdetect –y 1 0x40
+  343  i2cdetect –y 1
+  344  i2cdetect -y 1
+  345  i2cdetect –y 1
+  346  i2cdetect -y 1
+  347  i2cdetect –y 1
+  348  python adc_converter.py 
+  349  i2cdetect -y 1
+  350  i2cget -y 1
+  351  i2cget -y 1 0x48
+  352  i2cget -y 1 0x48
+  353  i2cget -y 1 0x48 0x40
+  354  python adc_converter.py 
+  355  i2cget -y 1 0x48 0x40
+  356  i2cget -y 1 0x40
+  357  i2cget -y 1 0x40 0x48
+  358  i2cget -y 1 0x48 0x48
+  359  i2cget -y 1 0x40
+  360  i2cget -y 1 0x40 0x48
+  361  i2cget -y 1 0x40
+  362  i2cget -y 1 0x48
+  363  i2cdetect -y 1
+  364  i2cdetect -y 1 0x48
+  365  i2cget -y 1 0x48
+  366  i2cget -y 1 0x40
+  367  i2cdetect -y 1 0x48
+  368  i2cdetect -y 1 
+  369  raspi-config 
+  370  sudo raspi-config 
+  371  i2cdetect -y 1 
+  372  i2cdetect -V
+  373  i2cdetect -y 1 
+  374  reboot
+  375  python buzzer.py 
+  376  uvicorn server:app --host 0.0.0.0 --port 8000
+  377  python3-uvicorn server:app --host 0.0.0.0 --port 8000
+  378  uv tool install fastapi requests
+  379  uv tool install fastapi requsts
+  380  uv tool install fastapi requests
+  381  uv tool install fastapi request
+  382  ls
+  383  fastapi dev server.py 
+  384  sudo apt update && sudo apt upgrade -y
+  385  pip install fastapi gpiozero 
+  386  pip install requests
+  387  ls
+  388  ll
+  389  fastapi dev server.py 
+  390  pip install "fastapi[standard]"
+  391  deactivate 
+  392  rm -rf .venv/
+  393  ls
+  394  uvx
+  395  uvx run fastapi dev server.py 
+  396  uvx uvicorn server:app 
+  397  uvx uvicorn server:app --with fastapi
+  398  uvx -- with requests gas_sensor\ copy.py 
+  399  uvx  gas_sensor\ copy.py 
+  400  uv run  gas_sensor\ copy.py 
+  401  python gas_sensor
+  402  python gas_sensor.py 
+  403  python3 adc_converter.py 
+  404  python gas_sensor.py 
+  405  python adc_converter.py 
+  406  cd Public/
+  407  ls
+  408  i2cdetect -y 1
+  409  i2cget -y 1 0x48
+  410  i2cdetect -y 1
+  411  i2cget -y 1 0x48
+  412  i2cdetect -y 1
+  413  i2cget -y 1 0x48
+  414  i2cdetect -y 1
+  415  i2cget -y 1 0x48
+  416  ls
+  417  code .
+  418  i2cdetect -y 1
+  419  i2cget -y 1 0x48
+  420  ls
+  421  history | uvi
+  422  history | grep uvi
+  423  uvx uvicorn  --with fastapi server:app --host 0.0.0.0 --port 8000
+  424  uvx uvicorn --with fastapi server:app --host 0.0.0.0 --port 8000
+  425  uvx --with fastapi uvicorn server:app --host 0.0.0.0 --port 8000
+  426  i2cdetect -y 1
+  427  reboot
+  428  uvx --with requests gas_sensor\ copy.py 
+  429  uv run gas_sensor\ copy.py --with requests
+  430  python adc_converter.py 
+  431  i2cget -y 1 0x40
+  432  i2cget -y 1 0x48
+  433  i2cget -y 1 0x48 0x40
+  434  i2cget -y 1 0x48
+  435  i2cget -y 1 0x48 0x40
+  436  i2cget -y 1 0x48 
+  437  python adc_converter.py 
+  438  i2cdetect -y 1
+  439  i2cdump -y 1 0x48
+  440  i2cdump -y 1 0x40
+  441  i2cdump -y 1 0x48
+  442  uv run gas_sensor\ copy.py --with requests
+  443  i2cget -y 1 0x48
+  444  i2cdetect -y 1
+  445  pinmode
+  446  pinout 
+  447  i2cdetect -y 1
+  448  pinout 
+  449  i2cdetect -y 1
+  450  pinout 
+  451  raspi-gpio get 2,3
+  452  sudo rspi-gp set 2 a0 pn
+  453  sudo rspi-gpio set 2 a0 pn
+  454  sudo raspi-gpio set 2 a0 pn
+  455  raspi-gpio get 2,3
+  456  i2cdetect -y 1
+  457  uv run gas_sensor\ copy.py --with requests
+  458  i2cdetect -y 1
+  459  raspi-gpio get 2,3
+  460  sudo raspi-gpio set 2 a0 pn
+  461  raspi-gpio get 2,3
+  462  cat adc_converter.py 
+  463  nano adc_converter.py 
+  464  i2cget -y 1 0x48
+  465  nano adc_converter.py 
+  466  i2cget -y 1 0x48
+  467  raspi-gpio 
+  468  i2cdetect -y 1
+  469  python adc_converter.py 
+  470  cat adc_converter.py 
+  471  nano gas_sensor\ copy.py 
+  472  cat adc_converter.py 
+  473  python adc_converter.py 
+  474  uv run gas_sensor\ copy.py --with requests
+  475  nano gas_sensor\ copy.py 
+  476  uv run gas_sensor\ copy.py --with requests
+  477  python adc_converter.py 
+  478  i2cget -y 1 0x48
+  479  raspi-gpio get 2,3
+  480  sudo raspi-gpio set 2 a0 pn
+  481  uv run gas_sensor\ copy.py --with requests
+  482  sudo raspi-gpio set 2 a0 pn
+  483  raspi-gpio get 2,3
+  484  i2cget -y 1 0x48
+  485  python adc_converter.py 
+  486  uv run gas_sensor\ copy.py --with requests
+  487  python adc_converter.py 
+  488  raspi-gpio get 2,3
+  489  history
+  490  shutdown now
+  491  uvx --with fastapi uvicorn server:app --host 0.0.0.0 --port 8000
+  492  cd Public/
+  493  uvx --with fastapi uvicorn server:app --host 0.0.0.0 --port 8000
+  494  ls
+  495  sudo apt update && sudo apt upgrade -y
+  496  sudo add-apt-repository ppa:maveonair/helix-editor
+  497  sudo apt update
+  498  sudo apt install helix
+  499  cd Public/
+  500  ls
+  501  uv sync
+  502  code .
+  503  ls
+  504  la
+  505  ls -l
+  506  mkdir basic
+  507  mv buzzer.py lled_dance.py ledonly.py abc.py basic/
+  508  ls
+  509  code .
+  510  pinout
+  511  i2cdetect -y 1
+  512  i2cget -y 1 0x48
+  513  i2cdetect -y 1
+  514  i2cget -y 1 0x48
+  515  i2cget -y 1 0x48 0x40
+  516  i2cget --help
+  517  i2cget -y 1 0x48 0x40
+  518  i2cget -y 1 0x48 0x41
+  519  i2cdetect -y 1
+  520  ls
+  521  python adc_converter.py 
+  522  sudo pip3 install smbus2
+  523  python adc_converter.py 
+  524  python3 -m pip install fastapi uvicorn
+  525  uvicorn server:app --host 0.0.0.0 --port 8000
+  526  python3 -m pip install fastapi uvicorn
+  527  python3 -m pip3 install fastapi uvicorn
+  528  python3 -m pip install fastapi uvicorn
+  529  cd Public/test/
+  530  ls
+  531  python server.py 
+  532  uvicorn server:app --host 0.0.0.0 --port 8000
+  533  uvx uvicorn server:app --host 0.0.0.0 --port 8000
+  534* 
+  535  pinctrl 17 op dh
+  536  pinctrl 4 op dh
+  537  pinctrl 4 op dl
+  538  pinctrl 4 op dh
+  539  pinctrl 4 op dl
+  540  pinctrl 4 op dh
+  541  pinctrl 4 op dl
+  542  pinctrl 4 op dh
+  543  pinctrl 4 op dl
+  544  uvicorn server:app --host 0.0.0.0 --port 8000
+  545  uvx --with fastapi uvicorn server:app --host 0.0.0.0 --port 8000
+  546  history
+  547  ls
+  548  ls /mnt/
+  549  ls /run/med
+  550  ls /run
+  551  ls /run/mount/
+  552  ls /run/mount/utab
+  553  ls /run/mount/utab/
+  554  ls /run/media
+  555  ls /media/
+  556  ls /media/pikachu/
+  557  ls /media/pikachu/98F2-4D4F/
+  558  history > /media/pikachu/98F2-4D4F/console.log
