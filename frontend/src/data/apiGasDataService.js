@@ -1,15 +1,14 @@
 /**
  * REST polling adapter for the SafeSense frontend.
  *
- * Expected API:
- *   GET /api/v1/gas/status
- *   GET /api/v1/gas/readings?range=5m
- *   GET /api/v1/gas/analytics?date=YYYY-MM-DD
- *   PUT /api/v1/gas/config
- *   PUT /api/v1/gas/alarm  { "enabled": true|false }
+ * Read-only API exposed by backend/server.py and test/server.py:
+ *   GET /latest
+ *   GET /readings?limit=1000
  *
  * Timestamps may be ISO-8601 strings (with timezone) or epoch milliseconds.
  */
+const RANGE_MS = Object.freeze({ '1m': 60_000, '5m': 300_000, '30m': 1_800_000, '1h': 3_600_000 });
+
 export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}) {
   if (typeof baseUrl !== 'string' || !baseUrl.trim()) {
     throw new Error('An API base URL is required.');
@@ -18,9 +17,8 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
     throw new Error('API poll interval must be at least 250 milliseconds.');
   }
 
-  const root = baseUrl.trim().replace(/\/$/, '');
+  const root = baseUrl.trim().replace(/\/+$/, '');
   const listeners = new Set();
-  const config = { warningThreshold: 150, dangerThreshold: 190, maxAdc: 255, staleAfterMs: 10_000 };
   let snapshot = null;
   let pollHandle = null;
   let requestInFlight = false;
@@ -40,7 +38,8 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
       let detail = '';
       try {
         const body = await response.json();
-        detail = body?.message ? ` ${body.message}` : '';
+        const message = body?.detail ?? body?.message;
+        detail = message ? ` ${message}` : '';
       } catch { /* The server may return a non-JSON error body. */ }
       throw new Error(`API request failed (${response.status} ${response.statusText}).${detail}`);
     }
@@ -67,26 +66,29 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
   function normalizePoint(point) {
     if (!point || typeof point !== 'object') return null;
     const timestamp = parseTimestamp(point.timestamp);
-    const value = point.value === null || point.value === undefined ? null : Number(point.value);
+    const rawValue = point.value ?? point.adc_value;
+    const value = rawValue === null || rawValue === undefined ? null : Number(rawValue);
     if (timestamp === null || (value !== null && !Number.isFinite(value))) return null;
     return { ...point, timestamp, value };
   }
 
   function normalizeStatus(payload) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new Error('The status endpoint returned an empty or invalid response.');
+      throw new Error('The /latest endpoint returned an empty or invalid response.');
     }
 
     const timestamp = parseTimestamp(payload.timestamp ?? payload.readingTimestamp);
     const config = payload.config && typeof payload.config === 'object' ? payload.config : {};
-    const reading = payload.reading === null || payload.reading === undefined
+    const rawReading = payload.reading ?? payload.adc_value ?? payload.value;
+    const reading = rawReading === null || rawReading === undefined
       ? null
-      : Number(payload.reading);
+      : Number(rawReading);
     const safeReading = reading !== null && Number.isFinite(reading) ? reading : null;
-    // Do not use Boolean("false"): API values must be explicitly true.
-    const connected = payload.connected === true;
-    const warningThreshold = Number(config.warningThreshold ?? 150);
-    const dangerThreshold = Number(config.dangerThreshold ?? 200);
+    const connected = typeof payload.connected === 'boolean'
+      ? payload.connected
+      : safeReading !== null;
+    const warningThreshold = Number(config.warningThreshold ?? payload.threshold ?? 150);
+    const dangerThreshold = Number(config.dangerThreshold ?? payload.critical_threshold ?? 190);
     const maxAdc = Number(config.maxAdc ?? 255);
     const staleAfterMs = Number(config.staleAfterMs ?? 10_000);
     const validConfig = Number.isFinite(warningThreshold)
@@ -95,14 +97,14 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
       && dangerThreshold > warningThreshold
       && Number.isFinite(maxAdc) && maxAdc > 0
       && Number.isFinite(staleAfterMs) && staleAfterMs > 0;
-    if (!validConfig) throw new Error('The status endpoint returned invalid threshold or ADC configuration.');
+    if (!validConfig) throw new Error('The /latest endpoint returned invalid threshold or ADC configuration.');
 
     const ageMs = timestamp === null
       ? Number.POSITIVE_INFINITY
       : Math.max(0, Date.now() - timestamp);
     let status = 'offline';
     if (connected && safeReading !== null) {
-      if (safeReading >= dangerThreshold) status = 'danger';
+      if (safeReading >= dangerThreshold || payload.alarm_status === 'critical') status = 'danger';
       else if (safeReading >= warningThreshold) status = 'warning';
       else status = 'normal';
     }
@@ -119,8 +121,8 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
       connected,
       stale: connected && (timestamp === null || ageMs > staleAfterMs),
       ageMs,
-      alarmActive: payload.alarmCommanded === true,
-      alarmMode: payload.alarmMode ?? (payload.alarmCommanded === true ? 'manual' : 'off'),
+      alarmActive: payload.alarmCommanded === true || payload.alarm_active === true,
+      alarmMode: payload.alarmMode ?? (payload.alarm_active === true ? 'automatic' : 'off'),
       config: { warningThreshold, dangerThreshold, maxAdc, staleAfterMs },
       demoState: null,
       hardware: payload.hardware && typeof payload.hardware === 'object'
@@ -151,7 +153,7 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
     if (requestInFlight) return snapshot;
     requestInFlight = true;
     try {
-      const payload = await request('/api/v1/gas/status');
+      const payload = await request('/latest');
       if (destroyed) return snapshot;
       snapshot = normalizeStatus(payload);
       emit();
@@ -211,19 +213,35 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
   async function getReadings(rangeKey = '5m') {
     const allowedRanges = new Set(['1m', '5m', '30m', '1h']);
     if (!allowedRanges.has(rangeKey)) throw new Error(`Unsupported readings range: ${rangeKey}`);
-    const result = await request(`/api/v1/gas/readings?range=${encodeURIComponent(rangeKey)}`);
-    const points = Array.isArray(result) ? result : result?.points;
-    return Array.isArray(points) ? points.map(normalizePoint).filter(Boolean) : [];
+    const result = await request('/readings?limit=1000');
+    const readings = Array.isArray(result) ? result : result?.readings;
+    if (!Array.isArray(readings)) return [];
+    const cutoff = Date.now() - RANGE_MS[rangeKey];
+    return readings
+      .map(normalizePoint)
+      .filter((point) => point && point.timestamp >= cutoff);
   }
 
   async function getDailyReadings(dateString) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
       throw new Error('Analytics date must use YYYY-MM-DD format.');
     }
-    const result = await request(`/api/v1/gas/analytics?date=${encodeURIComponent(dateString)}`);
+    const result = await request('/readings?limit=1000');
+    const readings = Array.isArray(result) ? result : result?.readings;
     return {
-      points: Array.isArray(result?.points) ? result.points.map(normalizePoint).filter(Boolean) : [],
-      events: Array.isArray(result?.events) ? result.events : [],
+      points: (Array.isArray(readings) ? readings : [])
+        .map(normalizePoint)
+        .filter((point) => {
+          if (!point) return false;
+          const date = new Date(point.timestamp);
+          const localDate = [
+            date.getFullYear(),
+            String(date.getMonth() + 1).padStart(2, '0'),
+            String(date.getDate()).padStart(2, '0'),
+          ].join('-');
+          return localDate === dateString;
+        }),
+      events: [],
       isDemo: false,
     };
   }
@@ -237,12 +255,7 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
       || !Number.isInteger(staleAfterMs) || staleAfterMs < 2_000 || staleAfterMs > 120_000) {
       throw new Error('Invalid configuration. Warning must be below Danger, and stale timing must be 2–120 seconds.');
     }
-    await request('/api/v1/gas/config', {
-      method: 'PUT',
-      body: JSON.stringify({ warningThreshold, dangerThreshold, staleAfterMs }),
-    });
-    await refresh();
-    return snapshot;
+    throw new Error('The connected backend does not support saving configuration.');
   }
 
   async function setAlarmEnabled(enabled) {
@@ -250,11 +263,7 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
     if (snapshot?.status === 'danger' && !enabled) {
       throw new Error('The alarm cannot be switched off while a danger state is active.');
     }
-    await request('/api/v1/gas/alarm', {
-      method: 'PUT',
-      body: JSON.stringify({ enabled }),
-    });
-    await refresh();
+    throw new Error('The connected backend does not support alarm control.');
   }
 
   async function retry() {

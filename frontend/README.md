@@ -63,64 +63,44 @@ The default thresholds (Warning `150`, Danger `200`) are **example values only**
 
 ## Backend integration
 
-The UI depends on a small service contract. `mockGasDataService.js` implements it for the standalone demo. `apiGasDataService.js` is a REST polling adapter with placeholder endpoints and documented response shapes.
+The UI depends on a small service contract. `mockGasDataService.js` implements it for the standalone demo. `apiGasDataService.js` polls the FastAPI endpoints in `backend/server.py` and `test/server.py`.
 
 To switch to the API adapter, update `src/config.js`:
 
 ```js
 export const APP_CONFIG = Object.freeze({
   dataSource: 'api',
-  apiBaseUrl: 'http://localhost:3000',
+  apiBaseUrl: 'http://localhost:8000',
   apiPollIntervalMs: 1_000,
   // Keep the remaining configuration values from the file.
 });
 ```
 
-The API adapter currently expects:
+The API adapter uses the read-only API:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/gas/status` | Current reading, timestamp, thresholds, connection, alarm command, hardware health |
-| `GET` | `/api/v1/gas/readings?range=5m` | Points for a live chart range (`1m`, `5m`, `30m`, `1h`) |
-| `GET` | `/api/v1/gas/analytics?date=YYYY-MM-DD` | Full-day points and events |
-| `PUT` | `/api/v1/gas/config` | Save thresholds and stale-data timing |
-| `PUT` | `/api/v1/gas/alarm` | Set alarm output command: `{ "enabled": true }` |
+| `GET` | `/latest` | Latest sensor reading |
+| `GET` | `/readings?limit=1000` | Recent readings used by charts and analytics |
 
-Expected status payload example:
+The frontend maps the backend's `adc_value`, `threshold`, `critical_threshold`, and `alarm_active` fields into its display model. Live ranges are filtered in the browser. The backend returns at most 1,000 readings, so analytics and longer chart ranges are limited to that returned history.
 
 ```json
 {
-  "reading": 86,
-  "timestamp": "2026-11-06T15:16:00.000Z",
-  "connected": true,
-  "alarmCommanded": false,
-  "config": {
-    "warningThreshold": 150,
-    "dangerThreshold": 200,
-    "maxAdc": 255,
-    "staleAfterMs": 10000
-  },
-  "hardware": {
-    "sensor": "online",
-    "controller": "online",
-    "connection": "stable"
-  },
-  "events": [],
-  "samples": []
+  "timestamp": "2026-11-06T15:16:00",
+  "adc_value": 86,
+  "alarm_status": "normal",
+  "alarm_active": false,
+  "threshold": 150,
+  "critical_threshold": 190
 }
 ```
 
-Expected reading point shape:
-
-```json
-{ "timestamp": "2026-11-06T15:16:00.000Z", "value": 86 }
-```
-
-For missing data in analytics, return a point with `value: null`; do **not** send `0`. Zero is a valid sensor reading. Use ISO-8601 timestamps with timezone information or epoch milliseconds consistently.
+The current backend does not expose configuration or alarm-control endpoints, so those actions are unavailable in API mode. They remain available in mock mode.
 
 ### Important backend considerations
 
-- The frontend's `alarmCommanded` field describes a command, not proof that a physical buzzer sounded. Add a separate hardware-feedback field if you have feedback circuitry.
+- The backend's `alarm_active` field describes a reported alarm state, not independent proof that a physical buzzer sounded. Add a separate hardware-feedback field if you have feedback circuitry.
 - Enforce danger-state alarm behavior on the device/backend too. A browser toggle is not a safety interlock.
 - Apply authentication and authorization to threshold changes and alarm commands before exposing this beyond a local prototype.
 - Validate all threshold values server-side and reject invalid or unsafe configurations.
