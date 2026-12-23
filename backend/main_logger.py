@@ -1,13 +1,15 @@
 import csv
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 import smbus2
-from gpiozero import Buzzer
+from gpiozero import Buzzer, OutputDevice
 
 # Hardware configuration (uses GPIO4 for buzzer so GPIO2/GPIO3 stay free for I2C)
-BUZZER_PIN = 4
+BUZZER_PIN = 17
+FAN_PIN = 23
+
 WARNING_THRESHOLD = 150
 CRITICAL_THRESHOLD = 190
 
@@ -36,6 +38,7 @@ def read_pcf8591(bus: smbus2.SMBus, control_byte: int) -> int:
 
 def main() -> None:
     buzzer = Buzzer(BUZZER_PIN)
+    relay = OutputDevice(FAN_PIN, active_high=False, initial_value=False)
     bus = smbus2.SMBus(I2C_BUS)
 
     try:
@@ -56,11 +59,17 @@ def main() -> None:
                 timestamp = datetime.now().isoformat(timespec="seconds")
 
                 alarm_status = (
-                    "critical" if value >= CRITICAL_THRESHOLD
-                    else "warning" if value >= WARNING_THRESHOLD
-                    else "recovered" if last_alarm_status in {"warning", "critical"} else "normal"
+                    "critical"
+                    if value >= CRITICAL_THRESHOLD
+                    else "warning"
+                    if value >= WARNING_THRESHOLD
+                    else "recovered"
+                    if last_alarm_status in {"warning", "critical"}
+                    else "normal"
                 )
-                last_alarm_status = alarm_status if alarm_status != "recovered" else "normal"
+                last_alarm_status = (
+                    alarm_status if alarm_status != "recovered" else "normal"
+                )
 
                 if 0 < V_out <= VC:
                     # sensor resistance calculation..........
@@ -77,15 +86,19 @@ def main() -> None:
                     # not the direct ADC value needed calculated value ig but ADC value also works...
                     print("Gas threshold detected")
                     buzzer.on()
+                    relay.on()
                 else:
                     buzzer.off()
+                    relay.off()
 
                 time.sleep(SAMPLE_INTERVAL_SEC)
     except KeyboardInterrupt:
         print("\nLogging stopped.")
     finally:
         buzzer.off()
+        relay.off()
         buzzer.close()
+        relay.close()
         bus.close()
 
 

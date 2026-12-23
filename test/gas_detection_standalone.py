@@ -1,10 +1,8 @@
-import csv
-import smbus2
 import time
 
-from gpiozero import Buzzer
+import smbus2
+from gpiozero import Buzzer, OutputDevice
 
-BUZZER = Buzzer(4)
 ALARM_THRESHOLD = 150
 
 RL_OHMS = 10000
@@ -17,6 +15,8 @@ AIN0, AIN1, AIN2, AIN3 = 0x40, 0x41, 0x42, 0x43
 AIN = AIN0
 
 bus = smbus2.SMBus(1)
+BUZZER = Buzzer(17)
+RELAY_FAN_SWITCH = OutputDevice(23, active_high=False, initial_value=False)
 
 while True:
     bus.write_byte(ADDRESS, AIN)
@@ -40,7 +40,9 @@ while True:
         # not the direct ADC value needed calculated value ig but ADC value also works...
         print(f"Gas threshold detected")
         BUZZER.on()
+        RELAY_FAN_SWITCH.on()
     else:
         BUZZER.off()
+        RELAY_FAN_SWITCH.off()
 
     time.sleep(0.5)
