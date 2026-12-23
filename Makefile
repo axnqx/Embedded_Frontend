@@ -10,9 +10,6 @@ help:
 	@echo "=== Mock Testing (test/ - no Pi needed) ==="
 	@echo "  make mock_server  - Start mock FastAPI server (test/server.py)"
 	@echo "  make mock_logger  - Start mock data generator (test/mock_logger.py)"
-	@echo "  make mock_firebase_server - Start API using test mock data"
-	@echo "  make mock_firebase_logger - Generate test mock data"
-	@echo "  make mock_firebase_sync - Sync mock CSV to Firebase and send alerts"
 	@echo "  make run_mock     - Run mock server + mock logger + frontend"
 	@echo "  make run_mock_with_firebase - Run mock server + logger + Firebase sync + frontend"
 	@echo ""
@@ -48,20 +45,14 @@ mock_server:
 mock_logger:
 	python3 test/mock_logger.py
 
-mock_firebase_server:
-	GAS_DATA_FILE=test/mock_sensor_readings.csv uvx --with fastapi uvicorn test.server:app --host 0.0.0.0 --port 8000
-
 mock_firebase_sync:
 	python3 test/firebase_sync.py
-
-mock_firebase_logger:
-	python3 test/mock_logger.py
 
 run_mock:
 	$(MAKE) -j3 mock_server mock_logger run_frontend
 
 run_mock_with_firebase:
-	$(MAKE) -j4 mock_firebase_server mock_firebase_logger mock_firebase_sync run_frontend
+	$(MAKE) -j4 mock_firebase_server mock_logger mock_firebase_sync run_frontend
 
 # --- Local Frontend ---
 
