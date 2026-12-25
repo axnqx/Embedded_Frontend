@@ -6,7 +6,7 @@ A responsive gas-monitoring dashboard prototype built with **HTML, CSS, and vani
 
 ## Features
 
-- **Dashboard:** current ADC reading, Normal / Warning / Danger / Sensor Offline states, threshold comparison, alarm command control, and live chart.
+- **Dashboard:** current ADC reading, Normal / Warning / Danger / Sensor Offline states, threshold comparison, alarm state display, and live chart.
 - **Chart:** fixed 0–255 ADC Y-axis, Warning and Danger reference lines, current sample marker, threshold-crossing markers, local-time labels, hover/tap tooltips, 1 min / 5 min / 30 min / 1 hour ranges, stale-data treatment, and separate loading / empty / error states.
 - **Emergency treatment:** prominent danger banner, forced alarm command ON while in Danger, and immediate safety instructions.
 - **Analytics:** date selector, daily average / maximum / threshold-crossing count, 24-hour chart, explicit missing-data bands, and per-day event list. Alarm duration is omitted because the prototype has no reliable hardware-confirmed alarm-duration source.
@@ -82,8 +82,11 @@ The API adapter uses the read-only API:
 |---|---|---|
 | `GET` | `/latest` | Latest sensor reading |
 | `GET` | `/readings?limit=1000` | Recent readings used by charts and analytics |
+| `GET` | `/readings?date=YYYY-MM-DD&timezone_offset=...` | All readings for the selected local date (supported by both servers) |
 
-The frontend maps the backend's `adc_value`, `threshold`, `critical_threshold`, and `alarm_active` fields into its display model. Live ranges are filtered in the browser. The backend returns at most 1,000 readings, so analytics and longer chart ranges are limited to that returned history.
+The frontend maps the backend's `adc_value`, `threshold`, `critical_threshold`, and `alarm_active` fields into its display model. Live ranges are filtered in the browser. Date-specific history is fetched using the `date` query parameter; recent readings without a date remain capped at 1,000. The event log derives safety transitions from recent readings because neither server currently supplies an event endpoint, so its API-mode history is limited to the last 1,000 readings.
+
+Both `backend/server.py` and `test/server.py` support selected-date history. Omitting `date` continues to return at most the latest 1,000 readings.
 
 ```json
 {

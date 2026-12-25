@@ -127,10 +127,6 @@
               </div>
               <div class="alarm-status-line"><span class="alarm-status-dot" id="alarm-status-dot"></span><strong id="alarm-status-text">Alarm is OFF</strong></div>
               <p class="alarm-description" id="alarm-description">The alarm output is currently disabled.</p>
-              <div class="alarm-control-row">
-                <div><span class="control-label">Alarm output</span><small id="alarm-control-note">Manual control</small></div>
-                <button class="switch" id="alarm-toggle" type="button" role="switch" aria-checked="false" aria-label="Toggle alarm output"><span></span></button>
-              </div>
               <div class="alarm-footnote"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>Output status reflects the command state, not physical buzzer feedback.</span></div>
             </article>
           </div>
@@ -215,7 +211,7 @@
 
         <!-- EVENTS -->
         <section class="view-section" id="view-events" data-page="events" hidden>
-          <div class="page-heading"><div><div class="eyebrow">SYSTEM ACTIVITY</div><h1>Event log</h1><p class="page-subtitle">A record of gas threshold changes, alarm commands, and connection events.</p></div><button class="secondary-button" type="button" id="refresh-events">Refresh log <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button></div>
+          <div class="page-heading"><div><div class="eyebrow">SYSTEM ACTIVITY</div><h1>Event log</h1><p class="page-subtitle">Safety events derived from recorded gas readings.</p></div><button class="secondary-button" type="button" id="refresh-events">Refresh log <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></svg></button></div>
           <article class="panel event-log-panel"><div class="event-log-toolbar"><div class="filter-tabs" role="group" aria-label="Filter events"><button type="button" class="filter-tab is-selected" data-filter="all" aria-pressed="true">All events</button><button type="button" class="filter-tab" data-filter="safety" aria-pressed="false">Safety</button><button type="button" class="filter-tab" data-filter="system" aria-pressed="false">System</button></div><span class="event-total" id="event-total">0 events</span></div><div class="full-event-list" id="full-event-list"><div class="event-empty">No events have been recorded yet.</div></div></article>
         </section>
 
