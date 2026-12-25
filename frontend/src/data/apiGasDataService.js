@@ -72,6 +72,55 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
     return { ...point, timestamp, value };
   }
 
+  function getThresholds() {
+    return {
+      warningThreshold: snapshot?.config?.warningThreshold ?? 150,
+      dangerThreshold: snapshot?.config?.dangerThreshold ?? 200,
+    };
+  }
+
+  function deriveSafetyEvents(points) {
+    const defaults = getThresholds();
+    const events = [];
+    let previousStatus = null;
+    const orderedPoints = [...points].sort((a, b) => a.timestamp - b.timestamp);
+
+    orderedPoints.forEach((point) => {
+      if (point.value === null) {
+        previousStatus = null;
+        return;
+      }
+
+      const warningThreshold = Number(point.threshold ?? defaults.warningThreshold);
+      const dangerThreshold = Number(point.critical_threshold ?? defaults.dangerThreshold);
+      const status = point.alarm_status === 'critical' || point.value >= dangerThreshold
+        ? 'danger'
+        : point.alarm_status === 'warning' || point.value >= warningThreshold
+          ? 'warning'
+          : 'normal';
+      if (status === previousStatus) return;
+
+      if (status !== 'normal' || previousStatus !== null) {
+        const title = status === 'danger'
+          ? 'Danger threshold exceeded'
+          : status === 'warning'
+            ? 'Warning threshold exceeded'
+            : 'Gas level returned to normal';
+        events.push({
+          id: `reading-${point.timestamp}-${status}`,
+          type: `status-${status}`,
+          category: 'safety',
+          title,
+          description: `Sensor reading was ${point.value} ADC.`,
+          timestamp: point.timestamp,
+        });
+      }
+      previousStatus = status;
+    });
+
+    return events;
+  }
+
   function normalizeStatus(payload) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new Error('The /latest endpoint returned an empty or invalid response.');
@@ -121,7 +170,11 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
       connected,
       stale: connected && (timestamp === null || ageMs > staleAfterMs),
       ageMs,
-      alarmActive: payload.alarmCommanded === true || payload.alarm_active === true,
+      alarmActive: typeof payload.alarmCommanded === 'boolean'
+        ? payload.alarmCommanded
+        : typeof payload.alarm_active === 'boolean'
+          ? payload.alarm_active
+          : null,
       alarmMode: payload.alarmMode ?? (payload.alarm_active === true ? 'automatic' : 'off'),
       config: { warningThreshold, dangerThreshold, maxAdc, staleAfterMs },
       demoState: null,
@@ -226,24 +279,41 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
       throw new Error('Analytics date must use YYYY-MM-DD format.');
     }
-    const result = await request('/readings?limit=1000');
+    const localDate = new Date(`${dateString}T12:00:00`);
+    const timezoneOffset = localDate.getTimezoneOffset();
+    const result = await request(
+      `/readings?date=${encodeURIComponent(dateString)}&timezone_offset=${timezoneOffset}&limit=1000`,
+    );
     const readings = Array.isArray(result) ? result : result?.readings;
+    const points = (Array.isArray(readings) ? readings : [])
+      .map(normalizePoint)
+      .filter((point) => {
+        if (!point) return false;
+        const date = new Date(point.timestamp);
+        const localDate = [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, '0'),
+          String(date.getDate()).padStart(2, '0'),
+        ].join('-');
+        return localDate === dateString;
+      })
+      .sort((a, b) => a.timestamp - b.timestamp);
     return {
-      points: (Array.isArray(readings) ? readings : [])
-        .map(normalizePoint)
-        .filter((point) => {
-          if (!point) return false;
-          const date = new Date(point.timestamp);
-          const localDate = [
-            date.getFullYear(),
-            String(date.getMonth() + 1).padStart(2, '0'),
-            String(date.getDate()).padStart(2, '0'),
-          ].join('-');
-          return localDate === dateString;
-        }),
-      events: [],
+      points,
+      events: Array.isArray(result?.events) && result.events.length
+        ? result.events
+        : deriveSafetyEvents(points),
       isDemo: false,
     };
+  }
+
+  async function getEvents() {
+    const result = await request('/readings?limit=1000');
+    const readings = Array.isArray(result) ? result : result?.readings;
+    const points = (Array.isArray(readings) ? readings : [])
+      .map(normalizePoint)
+      .filter(Boolean);
+    return deriveSafetyEvents(points).reverse();
   }
 
   async function updateConfig(config) {
@@ -282,6 +352,7 @@ export function createApiGasDataService({ baseUrl, pollIntervalMs = 1_000 } = {}
     getSnapshot: () => snapshot,
     getReadings,
     getDailyReadings,
+    getEvents,
     updateConfig,
     setAlarmEnabled,
     retry,

@@ -44,6 +44,7 @@ const state = {
   analyticsRequestId: 0,
   liveChartRequestId: 0,
   liveChartHasRendered: false,
+  eventHistory: null,
   eventFilter: 'all',
   activeView: 'dashboard',
   toastTimer: null,
@@ -71,11 +72,9 @@ const elements = {
   warningThresholdValue: $('#warning-threshold-value'),
   dangerThresholdValue: $('#danger-threshold-value'),
   lastUpdated: $('#last-updated'),
-  alarmToggle: $('#alarm-toggle'),
   alarmStatusDot: $('#alarm-status-dot'),
   alarmStatusText: $('#alarm-status-text'),
   alarmDescription: $('#alarm-description'),
-  alarmControlNote: $('#alarm-control-note'),
   alarmIconWrap: $('#alarm-icon-wrap'),
   liveChart: $('#live-chart'),
   liveChartTooltip: $('#live-chart-tooltip'),
@@ -164,6 +163,12 @@ function setActiveView(viewName) {
   renderGlobalSafetyAlert();
   if (viewName === 'analytics' && !state.analyticsData) loadAnalytics();
   if (viewName === 'dashboard') refreshLiveChart();
+  if (viewName === 'events') {
+    loadEventHistory().catch((error) => {
+      console.error('Event log request failed:', error);
+      showToast(`Could not load event log: ${error.message}`, 'warning');
+    });
+  }
 }
 
 function statusIcon(status) {
@@ -233,30 +238,26 @@ function renderAlarm(snapshot) {
   const status = snapshot.status;
   const unavailable = status === 'offline';
   const active = Boolean(snapshot.alarmActive);
-  elements.alarmToggle.setAttribute('aria-checked', String(active));
-  elements.alarmToggle.disabled = unavailable || (status === 'danger' && active);
   elements.alarmStatusDot.classList.toggle('is-active', active);
   elements.alarmIconWrap.classList.toggle('is-active', active);
   if (unavailable) {
     elements.alarmStatusText.textContent = 'Alarm status unavailable';
     elements.alarmDescription.textContent = 'The sensor connection is lost. Output state cannot be verified.';
-    elements.alarmControlNote.textContent = 'Connection required';
+  } else if (snapshot.alarmActive === null) {
+    elements.alarmStatusText.textContent = 'Alarm status unavailable';
+    elements.alarmDescription.textContent = 'The connected backend does not report alarm output state.';
   } else if (status === 'danger' && active) {
     elements.alarmStatusText.textContent = 'Alarm is ON';
     elements.alarmDescription.textContent = 'Automatically commanded ON because the danger threshold was exceeded.';
-    elements.alarmControlNote.textContent = 'Forced ON by danger state';
   } else if (status === 'danger') {
     elements.alarmStatusText.textContent = 'Alarm command not confirmed';
     elements.alarmDescription.textContent = 'Danger is detected, but the backend has not confirmed the alarm output command. Check the alarm controller immediately.';
-    elements.alarmControlNote.textContent = 'Requires controller attention';
   } else if (active) {
     elements.alarmStatusText.textContent = 'Alarm is ON';
-    elements.alarmDescription.textContent = 'The alarm output has been manually commanded ON.';
-    elements.alarmControlNote.textContent = 'Manual control active';
+    elements.alarmDescription.textContent = 'The backend reports the alarm output as ON.';
   } else {
     elements.alarmStatusText.textContent = 'Alarm is OFF';
-    elements.alarmDescription.textContent = 'The alarm output is currently disabled.';
-    elements.alarmControlNote.textContent = 'Manual control';
+    elements.alarmDescription.textContent = 'The backend reports the alarm output as OFF.';
   }
 }
 
@@ -327,7 +328,8 @@ function eventGlyph(event) {
 }
 
 function renderEvents(snapshot) {
-  const events = Array.isArray(snapshot.allEvents) ? snapshot.allEvents : (snapshot.events ?? []);
+  const events = state.eventHistory
+    ?? (Array.isArray(snapshot.allEvents) ? snapshot.allEvents : (snapshot.events ?? []));
   elements.eventCount.textContent = String(events.length);
   elements.notificationDot.hidden = !events.some((event) => String(event.type).includes('danger') || String(event.type).includes('warning'));
   elements.recentEvents.replaceChildren();
@@ -351,6 +353,13 @@ function renderFullEventList(events) {
     return;
   }
   filtered.forEach((event) => elements.fullEvents.append(createEventRow(event, false)));
+}
+
+async function loadEventHistory() {
+  state.eventHistory = typeof service.getEvents === 'function'
+    ? await service.getEvents()
+    : null;
+  if (state.snapshot) renderEvents(state.snapshot);
 }
 
 async function refreshLiveChart() {
@@ -541,18 +550,6 @@ function setupRangeControls() {
   });
 }
 
-function setupAlarmControl() {
-  elements.alarmToggle.addEventListener('click', async () => {
-    const nextValue = elements.alarmToggle.getAttribute('aria-checked') !== 'true';
-    try {
-      await service.setAlarmEnabled(nextValue);
-      showToast(nextValue ? 'Alarm output command switched ON.' : 'Alarm output command switched OFF.');
-    } catch (error) {
-      showToast(error.message, 'warning');
-    }
-  });
-}
-
 function setupSettings() {
   elements.thresholdForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -608,12 +605,13 @@ function setupEvents() {
         candidate.classList.toggle('is-selected', selected);
         candidate.setAttribute('aria-pressed', String(selected));
       });
-      renderFullEventList(state.snapshot?.allEvents ?? []);
+      renderFullEventList(state.eventHistory ?? state.snapshot?.allEvents ?? []);
     });
   });
   $('#refresh-events').addEventListener('click', async () => {
     try {
       await service.retry();
+      await loadEventHistory();
       showToast('Event log refreshed.');
     } catch (error) {
       showToast(`Could not refresh: ${error.message}`, 'warning');
@@ -665,7 +663,6 @@ function startClock() {
 function bootstrap() {
   setupNavigation();
   setupRangeControls();
-  setupAlarmControl();
   setupSettings();
   setupAnalytics();
   setupEvents();
@@ -673,6 +670,10 @@ function bootstrap() {
   setupAnalyticsDate();
   startClock();
   service.subscribe(renderSnapshot);
+  loadEventHistory().catch((error) => {
+    console.error('Event log request failed:', error);
+    showToast(`Event log unavailable: ${error.message}`, 'warning');
+  });
   globalThis.addEventListener('beforeunload', () => service.destroy(), { once: true });
 }
 
