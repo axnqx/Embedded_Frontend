@@ -1,6 +1,8 @@
 import csv
 import os
 from collections import deque
+from datetime import date as date_type
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -60,16 +62,40 @@ def latest_state():
     return normalize(rows[0])
 
 
-def read_readings(limit: int) -> list[dict[str, str]]:
-    """Read the last `limit` rows from the CSV file."""
+def read_readings(
+    limit: int,
+    selected_date: str | None = None,
+    timezone_offset: int = 0,
+) -> list[dict[str, str]]:
+    """Read recent rows, or every row recorded on a selected date."""
     if not DATA_FILE.exists():
         raise HTTPException(
             status_code=404, detail=f"Readings file not found: {DATA_FILE}"
         )
 
     with DATA_FILE.open("r", encoding="utf-8", errors="ignore") as f:
+        rows = csv.DictReader(f)
+        if selected_date is not None:
+            local_timezone = timezone(-timedelta(minutes=timezone_offset))
+            selected_day = date_type.fromisoformat(selected_date)
+            return [
+                row
+                for row in rows
+                if _recorded_on_date(row, selected_day, local_timezone)
+            ]
         # deque(..., maxlen=limit) keeps only the last `limit` rows in memory
-        return list(deque(csv.DictReader(f), maxlen=limit))
+        return list(deque(rows, maxlen=limit))
+
+
+def _recorded_on_date(row, selected_day, local_timezone) -> bool:
+    timestamp = row.get("timestamp") or ""
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=local_timezone)
+    return parsed.astimezone(local_timezone).date() == selected_day
 
 
 @app.get("/health")
@@ -82,8 +108,31 @@ def health():
 
 
 @app.get("/readings")
-def readings(limit: int = Query(default=100, ge=1, le=1000)):
-    return {"readings": [normalize(row) for row in read_readings(limit)]}
+def readings(
+    limit: int = Query(default=100, ge=1, le=1000),
+    date: str | None = None,
+    timezone_offset: int = 0,
+):
+    if date is not None:
+        try:
+            if date_type.fromisoformat(date).isoformat() != date:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(
+                status_code=422, detail="date must use YYYY-MM-DD format"
+            ) from None
+    if not -840 <= timezone_offset <= 840:
+        raise HTTPException(
+            status_code=422, detail="timezone_offset must be between -840 and 840"
+        )
+    return {
+        "readings": [
+            normalize(row)
+            for row in read_readings(
+                limit, selected_date=date, timezone_offset=timezone_offset
+            )
+        ]
+    }
 
 
 @app.get("/latest")
